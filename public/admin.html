@@ -25,9 +25,20 @@
     <section id="login-view" class="admin-card login-card">
       <h2>เข้าสู่ระบบจัดการ Portfolio</h2>
       <p class="form-hint" style="margin-bottom: 16px;">
-        กรอกรหัสผ่านผู้ดูแลเพื่อเพิ่ม แก้ไข หรือลบประวัติที่ทำงานและรายละเอียดงาน
+        เข้าสู่ระบบผู้ดูแลเพื่อเพิ่ม แก้ไข หรือลบประวัติที่ทำงาน รูปภาพ และคลิปผลงานออนไลน์
       </p>
       <form id="login-form">
+        <div class="form-group">
+          <label class="form-label" for="login-email">อีเมล Admin</label>
+          <input
+            type="email"
+            id="login-email"
+            class="input"
+            placeholder="อีเมลผู้ดูแล..."
+            required
+            autocomplete="username"
+          />
+        </div>
         <div class="form-group">
           <label class="form-label" for="login-password">รหัสผ่าน Admin</label>
           <input
@@ -230,8 +241,8 @@
               <input type="password" id="current-password" class="input" required />
             </div>
             <div class="form-group">
-              <label class="form-label" for="new-password">รหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร)</label>
-              <input type="password" id="new-password" class="input" minlength="4" required />
+              <label class="form-label" for="new-password">รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)</label>
+              <input type="password" id="new-password" class="input" minlength="6" required />
             </div>
           </div>
           <button type="submit" class="btn btn-outline">อัปเดตรหัสผ่าน</button>
@@ -240,6 +251,8 @@
     </div>
   </div>
 
+  <script src="/vendor/supabase.js"></script>
+  <script src="/supabase-config.js"></script>
   <script src="/admin.js"></script>
 </body>
 </html>

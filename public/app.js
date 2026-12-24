@@ -1,4 +1,14 @@
 (function () {
+  const DEFAULT_PROFILE = {
+    display_name: 'พอร์ตโฟลิโอ แอดมินตอบแชท',
+    headline: 'แอดมินตอบแชท ปิดการขาย ดูแลลูกค้าออนไลน์ครบวงจร',
+    bio: '',
+    availability: '',
+    contact_line: '',
+    contact_phone: '',
+    contact_email: ''
+  };
+
   const state = {
     profile: null,
     experiences: [],
@@ -361,6 +371,31 @@
     }
   }
 
+  async function loadPortfolioData() {
+    const cfg = window.PORTFOLIO_SUPABASE_CONFIG;
+    if (cfg && cfg.url && cfg.publishableKey && window.supabase) {
+      const sb = window.supabase.createClient(cfg.url, cfg.publishableKey);
+      const [profRes, expRes] = await Promise.all([
+        sb.from('portfolio_profile').select('*').eq('id', 1).maybeSingle(),
+        sb
+          .from('experiences')
+          .select('*')
+          .order('sort_order', { ascending: true })
+          .order('id', { ascending: false })
+      ]);
+      if (profRes.error) throw new Error(profRes.error.message);
+      if (expRes.error) throw new Error(expRes.error.message);
+      return {
+        profile: profRes.data || DEFAULT_PROFILE,
+        experiences: expRes.data || []
+      };
+    }
+
+    const res = await fetch('/api/portfolio');
+    if (!res.ok) throw new Error('ไม่สามารถโหลดข้อมูลพอร์ตโฟลิโอได้');
+    return res.json();
+  }
+
   async function init() {
     document.getElementById('print-btn').addEventListener('click', () => window.print());
     document.getElementById('lightbox-close').addEventListener('click', closeLightbox);
@@ -372,10 +407,8 @@
     });
 
     try {
-      const res = await fetch('/api/portfolio');
-      if (!res.ok) throw new Error('ไม่สามารถโหลดข้อมูลพอร์ตโฟลิโอได้');
-      const data = await res.json();
-      state.profile = data.profile || {};
+      const data = await loadPortfolioData();
+      state.profile = data.profile || DEFAULT_PROFILE;
       state.experiences = Array.isArray(data.experiences) ? data.experiences : [];
       renderProfile(state.profile, state.experiences);
       renderFilterBar(state.experiences);

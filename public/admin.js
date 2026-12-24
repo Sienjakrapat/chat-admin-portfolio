@@ -12,7 +12,30 @@
     'Oho Chat'
   ];
 
+  const ALLOWED_IMAGE_TYPES = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/webp': 'webp'
+  };
+
+  const ALLOWED_VIDEO_TYPES = {
+    'video/mp4': 'mp4',
+    'video/webm': 'webm',
+    'video/quicktime': 'mov'
+  };
+
+  const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+  const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+
+  const cfg = window.PORTFOLIO_SUPABASE_CONFIG || {};
+  const sb =
+    cfg.url && cfg.publishableKey && window.supabase
+      ? window.supabase.createClient(cfg.url, cfg.publishableKey)
+      : null;
+  const bucketName = cfg.bucket || 'portfolio-media';
+
   const state = {
+    adminEmail: cfg.defaultAdminEmail || '',
     experiences: [],
     profile: {},
     selectedPlatforms: new Set(),
@@ -31,24 +54,71 @@
     clearTimeout(bannerTimer);
     bannerTimer = setTimeout(() => {
       bannerEl.hidden = true;
-    }, 4500);
-  }
-
-  async function apiRequest(url, options = {}) {
-    const res = await fetch(url, options);
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const err = new Error(data.error || `คำขอล้มเหลว (${res.status})`);
-      err.status = res.status;
-      throw err;
-    }
-    return data;
+    }, 5000);
   }
 
   function setLoggedInView(isLoggedIn) {
     document.getElementById('login-view').hidden = isLoggedIn;
     document.getElementById('dashboard-view').hidden = !isLoggedIn;
     document.getElementById('logout-btn').hidden = !isLoggedIn;
+  }
+
+  function extractStoragePath(publicUrl) {
+    if (typeof publicUrl !== 'string' || !cfg.url) return null;
+    const prefix = `${cfg.url.replace(/\/$/, '')}/storage/v1/object/public/${bucketName}/`;
+    if (!publicUrl.startsWith(prefix)) return null;
+    return decodeURIComponent(publicUrl.slice(prefix.length));
+  }
+
+  async function cleanupUnusedStorageFiles(candidateUrls = [], remainingExperiences = []) {
+    if (!sb || !Array.isArray(candidateUrls) || candidateUrls.length === 0) return;
+    const referenced = new Set();
+    remainingExperiences.forEach((exp) => {
+      (exp.images || []).forEach((u) => referenced.add(u));
+      (exp.videos || []).forEach((u) => referenced.add(u));
+    });
+    const toRemove = [];
+    for (const url of candidateUrls) {
+      if (referenced.has(url)) continue;
+      const storagePath = extractStoragePath(url);
+      if (storagePath) toRemove.push(storagePath);
+    }
+    if (toRemove.length > 0) {
+      await sb.storage.from(bucketName).remove(toRemove).catch(() => {});
+    }
+  }
+
+  async function uploadMediaFile(file, kind) {
+    if (!sb) throw new Error('ยังไม่ได้เชื่อมต่อ Supabase');
+    const isImage = kind === 'image';
+    const ext = isImage ? ALLOWED_IMAGE_TYPES[file.type] : ALLOWED_VIDEO_TYPES[file.type];
+    if (!ext) {
+      throw new Error(
+        isImage
+          ? 'รองรับเฉพาะไฟล์รูปภาพ PNG, JPG หรือ WEBP เท่านั้น'
+          : 'รองรับเฉพาะไฟล์คลิป MP4, WEBM หรือ MOV เท่านั้น'
+      );
+    }
+    const maxBytes = isImage ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES;
+    if (file.size > maxBytes) {
+      throw new Error(isImage ? 'ไฟล์รูปภาพต้องไม่เกิน 10MB' : 'ไฟล์คลิปวิดีโอต้องไม่เกิน 50MB');
+    }
+
+    const folder = isImage ? 'images' : 'videos';
+    const uuid =
+      window.crypto && window.crypto.randomUUID
+        ? window.crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const objectPath = `${folder}/${uuid}.${ext}`;
+
+    const { error } = await sb.storage.from(bucketName).upload(objectPath, file, {
+      contentType: file.type,
+      upsert: false
+    });
+    if (error) throw new Error(error.message);
+
+    const { data } = sb.storage.from(bucketName).getPublicUrl(objectPath);
+    return data.publicUrl;
   }
 
   function renderPlatformPicker() {
@@ -106,6 +176,12 @@
     });
   }
 
+  function isDirectPlayableVideo(url) {
+    if (typeof url !== 'string') return false;
+    if (url.startsWith('/uploads/')) return true;
+    return /\.(mp4|webm|mov)(\?.*)?$/i.test(url);
+  }
+
   function renderVideoPreviews() {
     const list = document.getElementById('uploaded-video-list');
     list.replaceChildren();
@@ -121,7 +197,7 @@
       left.style.flex = '1 1 240px';
       left.style.minWidth = '0';
 
-      if (videoRef.startsWith('/uploads/')) {
+      if (isDirectPlayableVideo(videoRef)) {
         const vid = document.createElement('video');
         vid.src = videoRef;
         vid.controls = true;
@@ -213,20 +289,23 @@
   async function moveExperience(index, delta) {
     const targetIndex = index + delta;
     if (targetIndex < 0 || targetIndex >= state.experiences.length) return;
-    const ordered = state.experiences.map((item) => item.id);
-    const [moved] = ordered.splice(index, 1);
-    ordered.splice(targetIndex, 0, moved);
+    const reordered = [...state.experiences];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(targetIndex, 0, moved);
 
     try {
-      const res = await apiRequest('/api/admin/experiences/reorder', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderedIds: ordered })
-      });
-      state.experiences = res.experiences;
+      await Promise.all(
+        reordered.map((item, idx) =>
+          sb
+            .from('experiences')
+            .update({ sort_order: idx, updated_at: new Date().toISOString() })
+            .eq('id', item.id)
+        )
+      );
+      state.experiences = reordered.map((item, idx) => ({ ...item, sort_order: idx }));
       renderAdminExperienceList();
     } catch (err) {
-      showBanner(err.message, 'error');
+      showBanner(err.message || 'จัดลำดับไม่สำเร็จ', 'error');
     }
   }
 
@@ -235,8 +314,16 @@
       return;
     }
     try {
-      await apiRequest(`/api/admin/experiences/${exp.id}`, { method: 'DELETE' });
-      state.experiences = state.experiences.filter((item) => item.id !== exp.id);
+      const { error } = await sb.from('experiences').delete().eq('id', exp.id);
+      if (error) throw new Error(error.message);
+
+      const remaining = state.experiences.filter((item) => item.id !== exp.id);
+      state.experiences = remaining;
+      await cleanupUnusedStorageFiles(
+        [...(exp.images || []), ...(exp.videos || [])],
+        remaining
+      );
+
       if (document.getElementById('exp-id').value === String(exp.id)) {
         resetExperienceForm();
       }
@@ -358,14 +445,37 @@
   }
 
   async function loadDashboardData() {
-    const data = await apiRequest('/api/admin/session');
-    state.profile = data.profile || {};
-    state.experiences = Array.isArray(data.experiences) ? data.experiences : [];
+    if (!sb) throw new Error('ไม่พบการตั้งค่า Supabase');
+    const { data: sessionData, error: sessionErr } = await sb.auth.getSession();
+    if (sessionErr || !sessionData?.session?.user) {
+      throw new Error('ยังไม่ได้เข้าสู่ระบบ');
+    }
+    const user = sessionData.session.user;
+    if (!user.app_metadata || user.app_metadata.is_admin !== true) {
+      await sb.auth.signOut();
+      throw new Error('บัญชีนี้ไม่มีสิทธิ์ผู้ดูแลระบบ (Admin)');
+    }
+    state.adminEmail = user.email || state.adminEmail;
+
+    const [profRes, expRes] = await Promise.all([
+      sb.from('portfolio_profile').select('*').eq('id', 1).maybeSingle(),
+      sb
+        .from('experiences')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .order('id', { ascending: false })
+    ]);
+    if (profRes.error) throw new Error(profRes.error.message);
+    if (expRes.error) throw new Error(expRes.error.message);
+
+    state.profile = profRes.data || {};
+    state.experiences = Array.isArray(expRes.data) ? expRes.data : [];
     state.experiences.forEach((exp) => {
       (exp.platforms || []).forEach((p) => {
         if (!PRESET_PLATFORMS.includes(p)) state.extraPlatforms.add(p);
       });
     });
+
     fillProfileForm(state.profile);
     renderPlatformPicker();
     renderAdminExperienceList();
@@ -375,13 +485,20 @@
   function bindEvents() {
     document.getElementById('login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const emailInput = document.getElementById('login-email');
       const pwInput = document.getElementById('login-password');
       try {
-        await apiRequest('/api/admin/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password: pwInput.value })
+        const { data, error } = await sb.auth.signInWithPassword({
+          email: emailInput.value.trim(),
+          password: pwInput.value
         });
+        if (error) {
+          throw new Error('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+        }
+        if (!data?.user?.app_metadata || data.user.app_metadata.is_admin !== true) {
+          await sb.auth.signOut();
+          throw new Error('บัญชีนี้ไม่มีสิทธิ์ผู้ดูแลระบบ');
+        }
         pwInput.value = '';
         await loadDashboardData();
         showBanner('เข้าสู่ระบบสำเร็จ');
@@ -391,7 +508,7 @@
     });
 
     document.getElementById('logout-btn').addEventListener('click', async () => {
-      await apiRequest('/api/admin/logout', { method: 'POST' }).catch(() => {});
+      if (sb) await sb.auth.signOut().catch(() => {});
       setLoggedInView(false);
     });
 
@@ -418,12 +535,8 @@
 
       for (const file of files) {
         try {
-          const uploaded = await apiRequest('/api/admin/uploads', {
-            method: 'POST',
-            headers: { 'Content-Type': file.type || 'application/octet-stream' },
-            body: file
-          });
-          state.formImages.push(uploaded.url);
+          const publicUrl = await uploadMediaFile(file, 'image');
+          state.formImages.push(publicUrl);
           renderImagePreviews();
         } catch (err) {
           showBanner(`อัปโหลด "${file.name}" ไม่สำเร็จ: ${err.message}`, 'error');
@@ -440,13 +553,9 @@
 
       for (const file of files) {
         try {
-          statusEl.textContent = `กำลังอัปโหลดคลิป "${file.name}" ...`;
-          const uploaded = await apiRequest('/api/admin/uploads', {
-            method: 'POST',
-            headers: { 'Content-Type': file.type || 'application/octet-stream' },
-            body: file
-          });
-          state.formVideos.push(uploaded.url);
+          statusEl.textContent = `กำลังอัปโหลดคลิป "${file.name}" ขึ้น Supabase Storage ...`;
+          const publicUrl = await uploadMediaFile(file, 'video');
+          state.formVideos.push(publicUrl);
           renderVideoPreviews();
           showBanner(`อัปโหลดคลิป "${file.name}" สำเร็จ`);
         } catch (err) {
@@ -491,33 +600,61 @@
     document.getElementById('experience-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const editId = document.getElementById('exp-id').value;
+      const workplace_name = document.getElementById('exp-workplace').value.trim();
+      const role_title = document.getElementById('exp-role').value.trim();
+      const period = document.getElementById('exp-period').value.trim();
+      const description = document.getElementById('exp-description').value.trim();
+
+      if (!workplace_name || !description) {
+        showBanner('กรุณากรอกชื่อที่ทำงานและรายละเอียดงานให้ครบถ้วน', 'error');
+        return;
+      }
+
       const payload = {
-        workplace_name: document.getElementById('exp-workplace').value,
-        role_title: document.getElementById('exp-role').value,
-        period: document.getElementById('exp-period').value,
-        description: document.getElementById('exp-description').value,
+        workplace_name,
+        role_title,
+        period,
+        description,
         platforms: Array.from(state.selectedPlatforms),
         images: [...state.formImages],
-        videos: [...state.formVideos]
+        videos: [...state.formVideos],
+        updated_at: new Date().toISOString()
       };
 
       try {
         if (editId) {
-          const updated = await apiRequest(`/api/admin/experiences/${editId}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
+          const numId = Number(editId);
+          const prev = state.experiences.find((item) => item.id === numId);
+          const { data: updated, error } = await sb
+            .from('experiences')
+            .update(payload)
+            .eq('id', numId)
+            .select('*')
+            .single();
+          if (error) throw new Error(error.message);
+
           state.experiences = state.experiences.map((item) =>
             item.id === updated.id ? updated : item
           );
+          if (prev) {
+            const oldMedia = [...(prev.images || []), ...(prev.videos || [])];
+            const currentSet = new Set([...(updated.images || []), ...(updated.videos || [])]);
+            const removedMedia = oldMedia.filter((m) => !currentSet.has(m));
+            await cleanupUnusedStorageFiles(removedMedia, state.experiences);
+          }
           showBanner('อัปเดตรายการที่ทำงานเรียบร้อยแล้ว');
         } else {
-          const created = await apiRequest('/api/admin/experiences', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
+          const minOrder = state.experiences.reduce(
+            (min, item) => Math.min(min, item.sort_order ?? 0),
+            0
+          );
+          const { data: created, error } = await sb
+            .from('experiences')
+            .insert({ ...payload, sort_order: minOrder - 1 })
+            .select('*')
+            .single();
+          if (error) throw new Error(error.message);
+
           state.experiences.unshift(created);
           showBanner('เพิ่มรายการที่ทำงานใหม่เรียบร้อยแล้ว');
         }
@@ -530,23 +667,32 @@
 
     document.getElementById('profile-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const display_name = document.getElementById('prof-name').value.trim();
+      if (!display_name) {
+        showBanner('กรุณาระบุชื่อที่ต้องการแสดงบนหัวเว็บ', 'error');
+        return;
+      }
+
       const payload = {
-        display_name: document.getElementById('prof-name').value,
-        availability: document.getElementById('prof-availability').value,
-        headline: document.getElementById('prof-headline').value,
-        bio: document.getElementById('prof-bio').value,
-        contact_line: document.getElementById('prof-line').value,
-        contact_phone: document.getElementById('prof-phone').value,
-        contact_email: document.getElementById('prof-email').value
+        id: 1,
+        display_name,
+        availability: document.getElementById('prof-availability').value.trim(),
+        headline: document.getElementById('prof-headline').value.trim(),
+        bio: document.getElementById('prof-bio').value.trim(),
+        contact_line: document.getElementById('prof-line').value.trim(),
+        contact_phone: document.getElementById('prof-phone').value.trim(),
+        contact_email: document.getElementById('prof-email').value.trim(),
+        updated_at: new Date().toISOString()
       };
 
       try {
-        const res = await apiRequest('/api/admin/profile', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        state.profile = res.profile;
+        const { data, error } = await sb
+          .from('portfolio_profile')
+          .upsert(payload)
+          .select('*')
+          .single();
+        if (error) throw new Error(error.message);
+        state.profile = data;
         fillProfileForm(state.profile);
         showBanner('บันทึกข้อมูลหัวเว็บและช่องทางติดต่อแล้ว');
       } catch (err) {
@@ -557,13 +703,22 @@
     document.getElementById('password-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const currentPassword = document.getElementById('current-password').value;
-      const newPassword = document.getElementById('new-password').value;
+      const newPassword = document.getElementById('new-password').value.trim();
+      if (newPassword.length < 6) {
+        showBanner('รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร', 'error');
+        return;
+      }
       try {
-        await apiRequest('/api/admin/password', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ currentPassword, newPassword })
+        const verifyRes = await sb.auth.signInWithPassword({
+          email: state.adminEmail,
+          password: currentPassword
         });
+        if (verifyRes.error) {
+          throw new Error('รหัสผ่านปัจจุบันไม่ถูกต้อง');
+        }
+        const { error } = await sb.auth.updateUser({ password: newPassword });
+        if (error) throw new Error(error.message);
+
         document.getElementById('current-password').value = '';
         document.getElementById('new-password').value = '';
         showBanner('เปลี่ยนรหัสผ่าน Admin สำเร็จ');
@@ -574,6 +729,10 @@
   }
 
   async function init() {
+    const loginEmailEl = document.getElementById('login-email');
+    if (loginEmailEl && state.adminEmail) {
+      loginEmailEl.value = state.adminEmail;
+    }
     bindEvents();
     renderPlatformPicker();
     try {

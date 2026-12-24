@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portfolio แอดมินตอบแชท</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="top-bar no-print">
+      <div class="brand-chip">
+        <span>💬</span>
+        <span>Chat Admin Portfolio</span>
+      </div>
+      <div class="top-actions">
+        <button type="button" id="print-btn" class="btn btn-outline btn-sm">พิมพ์ / PDF</button>
+      </div>
+    </header>
+
+    <section class="hero-card" aria-label="ข้อมูลแอดมิน">
+      <div id="availability-pill" class="availability-pill" hidden>
+        <span class="pulse-dot"></span>
+        <span id="profile-availability"></span>
+      </div>
+      <h1 id="profile-name" class="hero-title">กำลังโหลดข้อมูล...</h1>
+      <p id="profile-headline" class="hero-headline"></p>
+      <p id="profile-bio" class="hero-bio"></p>
+
+      <div class="hero-footer">
+        <div class="stats-row">
+          <div class="stat-item">
+            <span id="stat-workplaces" class="stat-number">0</span>
+            <span class="stat-label">ที่ทำงานที่ผ่านมา</span>
+          </div>
+          <div class="stat-item">
+            <span id="stat-platforms" class="stat-number">0</span>
+            <span class="stat-label">แพลตฟอร์มแชทที่เคยดูแล</span>
+          </div>
+        </div>
+        <div id="contact-list" class="contact-list"></div>
+      </div>
+    </section>
+
+    <main>
+      <div class="section-header">
+        <h2 class="section-title">ประสบการณ์ทำงานที่ผ่านมา</h2>
+      </div>
+
+      <div id="filter-bar" class="filter-bar no-print" aria-label="กรองตามแพลตฟอร์มแชท"></div>
+
+      <div id="experience-list" class="experience-list">
+        <div class="empty-state">กำลังโหลดรายการประสบการณ์ทำงาน...</div>
+      </div>
+    </main>
+
+    <footer class="site-footer no-print">
+      <span>พอร์ตโฟลิโอแอดมินตอบแชท</span>
+    </footer>
+  </div>
+
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" hidden>
+    <div class="lightbox-inner">
+      <button type="button" id="lightbox-close" class="lightbox-close">ปิดรูปภาพ (Esc)</button>
+      <img id="lightbox-img" src="" alt="รูปผลงานขยาย" />
+      <div id="lightbox-caption" class="lightbox-caption"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

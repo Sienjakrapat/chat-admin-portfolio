@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>จัดการหลังบ้าน | Portfolio แอดมินตอบแชท</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="top-bar">
+      <div class="brand-chip">
+        <span>⚙️</span>
+        <span>จัดการข้อมูล Portfolio</span>
+      </div>
+      <div class="top-actions">
+        <a href="/" class="btn btn-outline btn-sm">ดูหน้าเว็บที่ผู้จ้างเห็น (/)</a>
+        <button type="button" id="logout-btn" class="btn btn-danger btn-sm" hidden>ออกจากระบบ</button>
+      </div>
+    </header>
+
+    <div id="status-banner" class="alert" hidden></div>
+
+    <!-- Login View -->
+    <section id="login-view" class="admin-card login-card">
+      <h2>เข้าสู่ระบบจัดการ Portfolio</h2>
+      <p class="form-hint" style="margin-bottom: 16px;">
+        กรอกรหัสผ่านผู้ดูแลเพื่อเพิ่ม แก้ไข หรือลบประวัติที่ทำงานและรายละเอียดงาน
+      </p>
+      <form id="login-form">
+        <div class="form-group">
+          <label class="form-label" for="login-password">รหัสผ่าน Admin</label>
+          <input
+            type="password"
+            id="login-password"
+            class="input"
+            placeholder="กรอกรหัสผ่าน..."
+            required
+            autocomplete="current-password"
+          />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">เข้าสู่ระบบ</button>
+      </form>
+    </section>
+
+    <!-- Dashboard View -->
+    <div id="dashboard-view" hidden>
+      <!-- Experience Create / Edit Form -->
+      <section class="admin-card" id="editor-card">
+        <h2 id="form-heading">เพิ่มประสบการณ์ที่ทำงานใหม่</h2>
+        <form id="experience-form">
+          <input type="hidden" id="exp-id" value="" />
+          <div class="form-grid">
+            <div class="form-group full">
+              <label class="form-label" for="exp-workplace">ชื่อร้านค้า / เพจ / บริษัทที่เคยทำ *</label>
+              <input
+                type="text"
+                id="exp-workplace"
+                class="input"
+                placeholder="เช่น ร้านเสื้อผ้าแฟชั่น GlowStyle หรือ คลินิกความงาม..."
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="exp-role">ตำแหน่ง หรือประเภทธุรกิจ</label>
+              <input
+                type="text"
+                id="exp-role"
+                class="input"
+                placeholder="เช่น แอดมินตอบแชท & ปิดการขาย"
+              />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="exp-period">ช่วงเวลาที่ทำงาน</label>
+              <input
+                type="text"
+                id="exp-period"
+                class="input"
+                placeholder="เช่น ม.ค. 2024 - ปัจจุบัน หรือ 2022 - 2023"
+              />
+            </div>
+
+            <div class="form-group full">
+              <label class="form-label">แพลตฟอร์มแชทที่เคยดูแลในที่ทำงานนี้</label>
+              <div id="platform-picker" class="platform-picker"></div>
+              <div class="custom-platform-row">
+                <input
+                  type="text"
+                  id="custom-platform-input"
+                  class="input"
+                  placeholder="พิมพ์เพิ่มแพลตฟอร์มหรือระบบแชทอื่นๆ แล้วกดเพิ่ม..."
+                />
+                <button type="button" id="add-custom-platform-btn" class="btn btn-outline">
+                  + เพิ่มแท็ก
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group full">
+              <label class="form-label" for="exp-description">รายละเอียดงาน (Description) *</label>
+              <span class="form-hint">
+                ใส่หน้าที่ที่รับผิดชอบ ยอดแชทต่อวัน หรือผลงานเด่น (ขึ้นต้นบรรทัดด้วย - หรือ • เพื่อแสดงเป็นหัวข้อย่อย)
+              </span>
+              <textarea
+                id="exp-description"
+                class="textarea"
+                placeholder="- ตอบแชทให้ข้อมูลสินค้าและปิดการขายผ่าน LINE OA และ Facebook&#10;- สรุปยอด เปิดบิล เช็กสลิปโอนเงิน และประสานงานจัดส่งพัสดุ&#10;- ดูแลเคสเคลมสินค้าและติดตามสถานะขนส่ง"
+                required
+              ></textarea>
+            </div>
+
+            <div class="form-group full">
+              <label class="form-label" for="exp-image-input">รูปภาพประกอบ (โลโก้ร้าน / ตัวอย่างแชท / สถิติตอบแชท)</label>
+              <div class="upload-zone">
+                <input
+                  type="file"
+                  id="exp-image-input"
+                  accept="image/png,image/jpeg,image/webp"
+                  multiple
+                />
+                <div class="form-hint" style="margin-top: 6px;">
+                  รองรับไฟล์ PNG, JPG, WEBP ขนาดไม่เกิน 10MB ต่อรูป (เลือกได้หลายรูป)
+                </div>
+                <div id="uploaded-preview-list" class="uploaded-preview-list"></div>
+              </div>
+            </div>
+
+            <div class="form-group full">
+              <label class="form-label" for="exp-video-input">คลิปวิดีโอประกอบผลงาน (อัปโหลดไฟล์คลิป หรือวางลิงก์)</label>
+              <div class="upload-zone">
+                <input
+                  type="file"
+                  id="exp-video-input"
+                  accept="video/mp4,video/webm,video/quicktime"
+                  multiple
+                />
+                <div id="video-upload-status" class="form-hint" style="margin-top: 6px;">
+                  รองรับไฟล์คลิป MP4, WEBM, MOV ขนาดไม่เกิน 50MB ต่อคลิป หรือวางลิงก์ YouTube / Google Drive / TikTok ด้านล่าง
+                </div>
+                <div class="custom-platform-row" style="margin-top: 10px;">
+                  <input
+                    type="url"
+                    id="video-url-input"
+                    class="input"
+                    placeholder="วางลิงก์คลิป เช่น https://youtu.be/... หรือลิงก์ Google Drive / TikTok"
+                  />
+                  <button type="button" id="add-video-url-btn" class="btn btn-outline">
+                    + เพิ่มลิงก์คลิป
+                  </button>
+                </div>
+                <div id="uploaded-video-list" class="uploaded-video-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
+            <button type="submit" id="save-exp-btn" class="btn btn-primary">บันทึกรายการที่ทำงาน</button>
+            <button type="button" id="cancel-edit-btn" class="btn btn-outline" hidden>ยกเลิกการแก้ไข</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Existing Experiences List -->
+      <section class="admin-card">
+        <h2>รายการที่ทำงานทั้งหมด (<span id="admin-exp-count">0</span>)</h2>
+        <p class="form-hint" style="margin-bottom: 14px;">
+          เรียงลำดับจากบนลงล่างตามที่จะแสดงให้ผู้จ้างงานเห็นในหน้าแรก
+        </p>
+        <div id="admin-experience-list"></div>
+      </section>
+
+      <!-- Profile Header Settings -->
+      <section class="admin-card">
+        <h2>ข้อมูลหัวเว็บ & ช่องทางติดต่อ</h2>
+        <form id="profile-form">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="prof-name">ชื่อที่แสดงบนหัวเว็บ *</label>
+              <input type="text" id="prof-name" class="input" required />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="prof-availability">ป้ายสถานะการรับงาน</label>
+              <input
+                type="text"
+                id="prof-availability"
+                class="input"
+                placeholder="เช่น พร้อมเริ่มงานทันที (Full-time / Part-time)"
+              />
+            </div>
+
+            <div class="form-group full">
+              <label class="form-label" for="prof-headline">คำโปรยตำแหน่งงาน</label>
+              <input type="text" id="prof-headline" class="input" />
+            </div>
+
+            <div class="form-group full">
+              <label class="form-label" for="prof-bio">คำแนะนำตัวสั้นๆ</label>
+              <textarea id="prof-bio" class="textarea" style="min-height: 84px;"></textarea>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="prof-line">LINE ID (เว้นว่างได้)</label>
+              <input type="text" id="prof-line" class="input" placeholder="เช่น @mylineid" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="prof-phone">เบอร์โทรศัพท์ (เว้นว่างได้)</label>
+              <input type="text" id="prof-phone" class="input" placeholder="เช่น 08x-xxx-xxxx" />
+            </div>
+
+            <div class="form-group full">
+              <label class="form-label" for="prof-email">อีเมลติดต่อ (เว้นว่างได้)</label>
+              <input type="email" id="prof-email" class="input" placeholder="name@example.com" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">บันทึกข้อมูลหัวเว็บ</button>
+        </form>
+      </section>
+
+      <!-- Change Password -->
+      <section class="admin-card">
+        <h2>เปลี่ยนรหัสผ่าน Admin</h2>
+        <form id="password-form">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="current-password">รหัสผ่านปัจจุบัน</label>
+              <input type="password" id="current-password" class="input" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="new-password">รหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร)</label>
+              <input type="password" id="new-password" class="input" minlength="4" required />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-outline">อัปเดตรหัสผ่าน</button>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <script src="/admin.js"></script>
+</body>
+</html>

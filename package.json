@@ -1,0 +1,13 @@
+{
+  "name": "chat-admin-portfolio",
+  "version": "1.0.0",
+  "description": "เว็บเก็บและแสดง Portfolio สำหรับงานแอดมินตอบแชท",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

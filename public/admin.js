@@ -1,0 +1,587 @@
+(function () {
+  const PRESET_PLATFORMS = [
+    'LINE OA',
+    'Facebook Page',
+    'Instagram',
+    'Shopee',
+    'Lazada',
+    'TikTok Shop',
+    'Page365',
+    'Kaojao',
+    'Zaapi',
+    'Oho Chat'
+  ];
+
+  const state = {
+    experiences: [],
+    profile: {},
+    selectedPlatforms: new Set(),
+    extraPlatforms: new Set(),
+    formImages: [],
+    formVideos: []
+  };
+
+  const bannerEl = document.getElementById('status-banner');
+  let bannerTimer = null;
+
+  function showBanner(message, type = 'success') {
+    bannerEl.textContent = message;
+    bannerEl.className = `alert ${type === 'error' ? 'alert-error' : 'alert-success'}`;
+    bannerEl.hidden = false;
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => {
+      bannerEl.hidden = true;
+    }, 4500);
+  }
+
+  async function apiRequest(url, options = {}) {
+    const res = await fetch(url, options);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || `คำขอล้มเหลว (${res.status})`);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function setLoggedInView(isLoggedIn) {
+    document.getElementById('login-view').hidden = isLoggedIn;
+    document.getElementById('dashboard-view').hidden = !isLoggedIn;
+    document.getElementById('logout-btn').hidden = !isLoggedIn;
+  }
+
+  function renderPlatformPicker() {
+    const container = document.getElementById('platform-picker');
+    container.replaceChildren();
+
+    const allOptions = [...PRESET_PLATFORMS];
+    for (const custom of state.extraPlatforms) {
+      if (!allOptions.includes(custom)) allOptions.push(custom);
+    }
+
+    for (const name of allOptions) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const active = state.selectedPlatforms.has(name);
+      btn.className = `platform-toggle${active ? ' selected' : ''}`;
+      btn.textContent = active ? `✓ ${name}` : name;
+      btn.addEventListener('click', () => {
+        if (state.selectedPlatforms.has(name)) {
+          state.selectedPlatforms.delete(name);
+        } else {
+          state.selectedPlatforms.add(name);
+        }
+        renderPlatformPicker();
+      });
+      container.appendChild(btn);
+    }
+  }
+
+  function renderImagePreviews() {
+    const list = document.getElementById('uploaded-preview-list');
+    list.replaceChildren();
+
+    state.formImages.forEach((url, index) => {
+      const item = document.createElement('div');
+      item.className = 'uploaded-preview-item';
+
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = `รูปที่ ${index + 1}`;
+      item.appendChild(img);
+
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'remove-img-btn';
+      rmBtn.title = 'ลบรูปนี้';
+      rmBtn.textContent = '×';
+      rmBtn.addEventListener('click', () => {
+        state.formImages.splice(index, 1);
+        renderImagePreviews();
+      });
+      item.appendChild(rmBtn);
+
+      list.appendChild(item);
+    });
+  }
+
+  function renderVideoPreviews() {
+    const list = document.getElementById('uploaded-video-list');
+    list.replaceChildren();
+
+    state.formVideos.forEach((videoRef, index) => {
+      const row = document.createElement('div');
+      row.className = 'uploaded-video-item';
+
+      const left = document.createElement('div');
+      left.style.display = 'flex';
+      left.style.alignItems = 'center';
+      left.style.gap = '10px';
+      left.style.flex = '1 1 240px';
+      left.style.minWidth = '0';
+
+      if (videoRef.startsWith('/uploads/')) {
+        const vid = document.createElement('video');
+        vid.src = videoRef;
+        vid.controls = true;
+        vid.preload = 'metadata';
+        left.appendChild(vid);
+
+        const label = document.createElement('span');
+        label.className = 'form-hint';
+        label.textContent = `ไฟล์คลิปที่อัปโหลด #${index + 1}`;
+        left.appendChild(label);
+      } else {
+        const link = document.createElement('a');
+        link.href = videoRef;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.style.fontSize = '0.88rem';
+        link.style.wordBreak = 'break-all';
+        link.textContent = `🎬 ${videoRef}`;
+        left.appendChild(link);
+      }
+
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'btn btn-danger btn-sm';
+      rmBtn.textContent = 'ลบคลิป';
+      rmBtn.addEventListener('click', () => {
+        state.formVideos.splice(index, 1);
+        renderVideoPreviews();
+      });
+
+      row.appendChild(left);
+      row.appendChild(rmBtn);
+      list.appendChild(row);
+    });
+  }
+
+  function resetExperienceForm() {
+    document.getElementById('exp-id').value = '';
+    document.getElementById('exp-workplace').value = '';
+    document.getElementById('exp-role').value = '';
+    document.getElementById('exp-period').value = '';
+    document.getElementById('exp-description').value = '';
+    document.getElementById('exp-image-input').value = '';
+    document.getElementById('exp-video-input').value = '';
+    document.getElementById('video-url-input').value = '';
+    document.getElementById('form-heading').textContent = 'เพิ่มประสบการณ์ที่ทำงานใหม่';
+    document.getElementById('save-exp-btn').textContent = 'บันทึกรายการที่ทำงาน';
+    document.getElementById('cancel-edit-btn').hidden = true;
+    state.selectedPlatforms = new Set();
+    state.formImages = [];
+    state.formVideos = [];
+    renderPlatformPicker();
+    renderImagePreviews();
+    renderVideoPreviews();
+  }
+
+  function loadExperienceIntoForm(exp) {
+    document.getElementById('exp-id').value = String(exp.id);
+    document.getElementById('exp-workplace').value = exp.workplace_name || '';
+    document.getElementById('exp-role').value = exp.role_title || '';
+    document.getElementById('exp-period').value = exp.period || '';
+    document.getElementById('exp-description').value = exp.description || '';
+    document.getElementById('form-heading').textContent = `แก้ไขข้อมูล: ${exp.workplace_name}`;
+    document.getElementById('save-exp-btn').textContent = 'บันทึกการแก้ไข';
+    document.getElementById('cancel-edit-btn').hidden = false;
+
+    state.selectedPlatforms = new Set(exp.platforms || []);
+    (exp.platforms || []).forEach((p) => {
+      if (!PRESET_PLATFORMS.includes(p)) state.extraPlatforms.add(p);
+    });
+    state.formImages = [...(exp.images || [])];
+    state.formVideos = [...(exp.videos || [])];
+    renderPlatformPicker();
+    renderImagePreviews();
+    renderVideoPreviews();
+    document.getElementById('editor-card').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function fillProfileForm(profile) {
+    document.getElementById('prof-name').value = profile.display_name || '';
+    document.getElementById('prof-availability').value = profile.availability || '';
+    document.getElementById('prof-headline').value = profile.headline || '';
+    document.getElementById('prof-bio').value = profile.bio || '';
+    document.getElementById('prof-line').value = profile.contact_line || '';
+    document.getElementById('prof-phone').value = profile.contact_phone || '';
+    document.getElementById('prof-email').value = profile.contact_email || '';
+  }
+
+  async function moveExperience(index, delta) {
+    const targetIndex = index + delta;
+    if (targetIndex < 0 || targetIndex >= state.experiences.length) return;
+    const ordered = state.experiences.map((item) => item.id);
+    const [moved] = ordered.splice(index, 1);
+    ordered.splice(targetIndex, 0, moved);
+
+    try {
+      const res = await apiRequest('/api/admin/experiences/reorder', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderedIds: ordered })
+      });
+      state.experiences = res.experiences;
+      renderAdminExperienceList();
+    } catch (err) {
+      showBanner(err.message, 'error');
+    }
+  }
+
+  async function removeExperience(exp) {
+    if (!window.confirm(`ยืนยันการลบที่ทำงาน "${exp.workplace_name}" หรือไม่?`)) {
+      return;
+    }
+    try {
+      await apiRequest(`/api/admin/experiences/${exp.id}`, { method: 'DELETE' });
+      state.experiences = state.experiences.filter((item) => item.id !== exp.id);
+      if (document.getElementById('exp-id').value === String(exp.id)) {
+        resetExperienceForm();
+      }
+      renderAdminExperienceList();
+      showBanner('ลบรายการที่ทำงานเรียบร้อยแล้ว');
+    } catch (err) {
+      showBanner(err.message, 'error');
+    }
+  }
+
+  function renderAdminExperienceList() {
+    const container = document.getElementById('admin-experience-list');
+    document.getElementById('admin-exp-count').textContent = String(state.experiences.length);
+    container.replaceChildren();
+
+    if (state.experiences.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'ยังไม่มีรายการที่ทำงาน กรอกฟอร์มด้านบนเพื่อเพิ่มรายการแรกได้เลย';
+      container.appendChild(empty);
+      return;
+    }
+
+    state.experiences.forEach((exp, idx) => {
+      const row = document.createElement('div');
+      row.className = 'admin-exp-item';
+
+      const info = document.createElement('div');
+      info.style.flex = '1 1 320px';
+
+      const title = document.createElement('strong');
+      title.style.fontSize = '1.05rem';
+      title.textContent = exp.workplace_name;
+      info.appendChild(title);
+
+      const metaParts = [exp.role_title, exp.period].filter(Boolean);
+      if (metaParts.length > 0) {
+        const meta = document.createElement('div');
+        meta.className = 'form-hint';
+        meta.textContent = metaParts.join(' • ');
+        info.appendChild(meta);
+      }
+
+      if (exp.platforms && exp.platforms.length > 0) {
+        const tags = document.createElement('div');
+        tags.className = 'platform-badges';
+        tags.style.margin = '8px 0';
+        exp.platforms.forEach((p) => {
+          const span = document.createElement('span');
+          span.className = 'platform-badge';
+          span.textContent = p;
+          tags.appendChild(span);
+        });
+        info.appendChild(tags);
+      }
+
+      const descPreview = document.createElement('div');
+      descPreview.style.fontSize = '0.9rem';
+      descPreview.style.color = 'var(--text-secondary)';
+      descPreview.style.whiteSpace = 'pre-line';
+      const rawDesc = exp.description || '';
+      descPreview.textContent = rawDesc.length > 180 ? rawDesc.slice(0, 180) + '...' : rawDesc;
+      info.appendChild(descPreview);
+
+      const mediaParts = [];
+      if (exp.images && exp.images.length > 0) {
+        mediaParts.push(`แนบรูปภาพ ${exp.images.length} รูป`);
+      }
+      if (exp.videos && exp.videos.length > 0) {
+        mediaParts.push(`แนบคลิป ${exp.videos.length} รายการ`);
+      }
+      if (mediaParts.length > 0) {
+        const mediaNote = document.createElement('div');
+        mediaNote.className = 'form-hint';
+        mediaNote.style.marginTop = '6px';
+        mediaNote.textContent = mediaParts.join(' • ');
+        info.appendChild(mediaNote);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'admin-exp-actions';
+
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'btn btn-outline btn-sm';
+      upBtn.textContent = '↑';
+      upBtn.disabled = idx === 0;
+      upBtn.title = 'เลื่อนขึ้น';
+      upBtn.addEventListener('click', () => moveExperience(idx, -1));
+      actions.appendChild(upBtn);
+
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'btn btn-outline btn-sm';
+      downBtn.textContent = '↓';
+      downBtn.disabled = idx === state.experiences.length - 1;
+      downBtn.title = 'เลื่อนลง';
+      downBtn.addEventListener('click', () => moveExperience(idx, 1));
+      actions.appendChild(downBtn);
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn btn-outline btn-sm';
+      editBtn.textContent = 'แก้ไข';
+      editBtn.addEventListener('click', () => loadExperienceIntoForm(exp));
+      actions.appendChild(editBtn);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-danger btn-sm';
+      delBtn.textContent = 'ลบ';
+      delBtn.addEventListener('click', () => removeExperience(exp));
+      actions.appendChild(delBtn);
+
+      row.appendChild(info);
+      row.appendChild(actions);
+      container.appendChild(row);
+    });
+  }
+
+  async function loadDashboardData() {
+    const data = await apiRequest('/api/admin/session');
+    state.profile = data.profile || {};
+    state.experiences = Array.isArray(data.experiences) ? data.experiences : [];
+    state.experiences.forEach((exp) => {
+      (exp.platforms || []).forEach((p) => {
+        if (!PRESET_PLATFORMS.includes(p)) state.extraPlatforms.add(p);
+      });
+    });
+    fillProfileForm(state.profile);
+    renderPlatformPicker();
+    renderAdminExperienceList();
+    setLoggedInView(true);
+  }
+
+  function bindEvents() {
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pwInput = document.getElementById('login-password');
+      try {
+        await apiRequest('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: pwInput.value })
+        });
+        pwInput.value = '';
+        await loadDashboardData();
+        showBanner('เข้าสู่ระบบสำเร็จ');
+      } catch (err) {
+        showBanner(err.message, 'error');
+      }
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      await apiRequest('/api/admin/logout', { method: 'POST' }).catch(() => {});
+      setLoggedInView(false);
+    });
+
+    document.getElementById('add-custom-platform-btn').addEventListener('click', () => {
+      const input = document.getElementById('custom-platform-input');
+      const val = input.value.trim();
+      if (!val) return;
+      state.extraPlatforms.add(val);
+      state.selectedPlatforms.add(val);
+      input.value = '';
+      renderPlatformPicker();
+    });
+
+    document.getElementById('custom-platform-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('add-custom-platform-btn').click();
+      }
+    });
+
+    document.getElementById('exp-image-input').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      for (const file of files) {
+        try {
+          const uploaded = await apiRequest('/api/admin/uploads', {
+            method: 'POST',
+            headers: { 'Content-Type': file.type || 'application/octet-stream' },
+            body: file
+          });
+          state.formImages.push(uploaded.url);
+          renderImagePreviews();
+        } catch (err) {
+          showBanner(`อัปโหลด "${file.name}" ไม่สำเร็จ: ${err.message}`, 'error');
+        }
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('exp-video-input').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+      const statusEl = document.getElementById('video-upload-status');
+      const originalText = statusEl.textContent;
+
+      for (const file of files) {
+        try {
+          statusEl.textContent = `กำลังอัปโหลดคลิป "${file.name}" ...`;
+          const uploaded = await apiRequest('/api/admin/uploads', {
+            method: 'POST',
+            headers: { 'Content-Type': file.type || 'application/octet-stream' },
+            body: file
+          });
+          state.formVideos.push(uploaded.url);
+          renderVideoPreviews();
+          showBanner(`อัปโหลดคลิป "${file.name}" สำเร็จ`);
+        } catch (err) {
+          showBanner(`อัปโหลดคลิป "${file.name}" ไม่สำเร็จ: ${err.message}`, 'error');
+        }
+      }
+      statusEl.textContent = originalText;
+      e.target.value = '';
+    });
+
+    document.getElementById('add-video-url-btn').addEventListener('click', () => {
+      const input = document.getElementById('video-url-input');
+      const val = input.value.trim();
+      if (!val) return;
+      try {
+        const parsed = new URL(val);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          throw new Error('ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://');
+        }
+      } catch {
+        showBanner('กรุณาวางลิงก์คลิปที่ถูกต้อง (ขึ้นต้นด้วย https:// หรือ http://)', 'error');
+        return;
+      }
+      if (!state.formVideos.includes(val)) {
+        state.formVideos.push(val);
+        renderVideoPreviews();
+      }
+      input.value = '';
+    });
+
+    document.getElementById('video-url-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('add-video-url-btn').click();
+      }
+    });
+
+    document.getElementById('cancel-edit-btn').addEventListener('click', () => {
+      resetExperienceForm();
+    });
+
+    document.getElementById('experience-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('exp-id').value;
+      const payload = {
+        workplace_name: document.getElementById('exp-workplace').value,
+        role_title: document.getElementById('exp-role').value,
+        period: document.getElementById('exp-period').value,
+        description: document.getElementById('exp-description').value,
+        platforms: Array.from(state.selectedPlatforms),
+        images: [...state.formImages],
+        videos: [...state.formVideos]
+      };
+
+      try {
+        if (editId) {
+          const updated = await apiRequest(`/api/admin/experiences/${editId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          state.experiences = state.experiences.map((item) =>
+            item.id === updated.id ? updated : item
+          );
+          showBanner('อัปเดตรายการที่ทำงานเรียบร้อยแล้ว');
+        } else {
+          const created = await apiRequest('/api/admin/experiences', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          state.experiences.unshift(created);
+          showBanner('เพิ่มรายการที่ทำงานใหม่เรียบร้อยแล้ว');
+        }
+        resetExperienceForm();
+        renderAdminExperienceList();
+      } catch (err) {
+        showBanner(err.message, 'error');
+      }
+    });
+
+    document.getElementById('profile-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        display_name: document.getElementById('prof-name').value,
+        availability: document.getElementById('prof-availability').value,
+        headline: document.getElementById('prof-headline').value,
+        bio: document.getElementById('prof-bio').value,
+        contact_line: document.getElementById('prof-line').value,
+        contact_phone: document.getElementById('prof-phone').value,
+        contact_email: document.getElementById('prof-email').value
+      };
+
+      try {
+        const res = await apiRequest('/api/admin/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        state.profile = res.profile;
+        fillProfileForm(state.profile);
+        showBanner('บันทึกข้อมูลหัวเว็บและช่องทางติดต่อแล้ว');
+      } catch (err) {
+        showBanner(err.message, 'error');
+      }
+    });
+
+    document.getElementById('password-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const currentPassword = document.getElementById('current-password').value;
+      const newPassword = document.getElementById('new-password').value;
+      try {
+        await apiRequest('/api/admin/password', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ currentPassword, newPassword })
+        });
+        document.getElementById('current-password').value = '';
+        document.getElementById('new-password').value = '';
+        showBanner('เปลี่ยนรหัสผ่าน Admin สำเร็จ');
+      } catch (err) {
+        showBanner(err.message, 'error');
+      }
+    });
+  }
+
+  async function init() {
+    bindEvents();
+    renderPlatformPicker();
+    try {
+      await loadDashboardData();
+    } catch {
+      setLoggedInView(false);
+    }
+  }
+
+  init();
+})();

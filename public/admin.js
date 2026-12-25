@@ -12,6 +12,21 @@
     'Oho Chat'
   ];
 
+  const THAI_SHORT_MONTHS = [
+    'ม.ค.',
+    'ก.พ.',
+    'มี.ค.',
+    'เม.ย.',
+    'พ.ค.',
+    'มิ.ย.',
+    'ก.ค.',
+    'ส.ค.',
+    'ก.ย.',
+    'ต.ค.',
+    'พ.ย.',
+    'ธ.ค.'
+  ];
+
   const ALLOWED_IMAGE_TYPES = {
     'image/png': 'png',
     'image/jpeg': 'jpg',
@@ -41,7 +56,8 @@
     selectedPlatforms: new Set(),
     extraPlatforms: new Set(),
     formImages: [],
-    formVideos: []
+    formVideos: [],
+    fallbackPeriodText: ''
   };
 
   const bannerEl = document.getElementById('status-banner');
@@ -61,6 +77,102 @@
     document.getElementById('login-view').hidden = isLoggedIn;
     document.getElementById('dashboard-view').hidden = !isLoggedIn;
     document.getElementById('logout-btn').hidden = !isLoggedIn;
+  }
+
+  function formatIsoDateToThai(isoStr) {
+    if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return '';
+    const [yStr, mStr, dStr] = isoStr.split('-');
+    const yearBE = Number(yStr) + 543;
+    const monthIdx = Number(mStr) - 1;
+    const day = Number(dStr);
+    if (monthIdx < 0 || monthIdx > 11 || !day) return '';
+    return `${day} ${THAI_SHORT_MONTHS[monthIdx]} ${yearBE}`;
+  }
+
+  function parseThaiDatePartToIso(partText) {
+    const clean = String(partText || '').trim();
+    if (!clean) return '';
+    const match = clean.match(/^(\d{1,2})\s+([^\s]+)\s+(\d{4})$/);
+    if (!match) return '';
+    const day = Number(match[1]);
+    const monthIdx = THAI_SHORT_MONTHS.indexOf(match[2]);
+    let year = Number(match[3]);
+    if (monthIdx < 0 || day < 1 || day > 31) return '';
+    if (year > 2400) year -= 543;
+    return `${String(year).padStart(4, '0')}-${String(monthIdx + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
+  function syncPeriodFromCalendar() {
+    const startVal = document.getElementById('exp-start-date').value;
+    const endInput = document.getElementById('exp-end-date');
+    const isPresent = document.getElementById('exp-is-present').checked;
+
+    endInput.disabled = isPresent;
+    if (isPresent) {
+      endInput.value = '';
+    }
+
+    const startThai = formatIsoDateToThai(startVal);
+    const endThai = isPresent ? 'ปัจจุบัน' : formatIsoDateToThai(endInput.value);
+
+    let computed = '';
+    if (startThai && endThai) {
+      computed = `${startThai} – ${endThai}`;
+    } else if (startThai) {
+      computed = startThai;
+    } else if (isPresent) {
+      computed = 'ปัจจุบัน';
+    } else if (endThai) {
+      computed = `ถึง ${endThai}`;
+    } else {
+      computed = state.fallbackPeriodText || '';
+    }
+
+    document.getElementById('exp-period').value = computed;
+    document.getElementById('period-preview').textContent = computed
+      ? `ช่วงเวลาที่จะแสดง: ${computed}`
+      : 'ยังไม่ได้ระบุช่วงเวลา (เว้นว่างได้)';
+  }
+
+  function populateCalendarFromPeriodString(periodStr) {
+    const startEl = document.getElementById('exp-start-date');
+    const endEl = document.getElementById('exp-end-date');
+    const presentEl = document.getElementById('exp-is-present');
+
+    startEl.value = '';
+    endEl.value = '';
+    presentEl.checked = false;
+    state.fallbackPeriodText = '';
+
+    const raw = String(periodStr || '').trim();
+    if (!raw) {
+      syncPeriodFromCalendar();
+      return;
+    }
+
+    const parts = raw.split(/\s*[–-]\s*/);
+    if (parts.length === 2) {
+      const parsedStart = parseThaiDatePartToIso(parts[0]);
+      const isPres = parts[1].trim() === 'ปัจจุบัน';
+      const parsedEnd = isPres ? '' : parseThaiDatePartToIso(parts[1]);
+      if (parsedStart && (isPres || parsedEnd)) {
+        startEl.value = parsedStart;
+        presentEl.checked = isPres;
+        endEl.value = parsedEnd;
+        syncPeriodFromCalendar();
+        return;
+      }
+    } else {
+      const singleIso = parseThaiDatePartToIso(raw);
+      if (singleIso) {
+        startEl.value = singleIso;
+        syncPeriodFromCalendar();
+        return;
+      }
+    }
+
+    state.fallbackPeriodText = raw;
+    syncPeriodFromCalendar();
   }
 
   function extractStoragePath(publicUrl) {
@@ -96,12 +208,12 @@
       throw new Error(
         isImage
           ? 'รองรับเฉพาะไฟล์รูปภาพ PNG, JPG หรือ WEBP เท่านั้น'
-          : 'รองรับเฉพาะไฟล์คลิป MP4, WEBM หรือ MOV เท่านั้น'
+          : 'รองรับเฉพาะไฟล์วิดีโอ MP4, WEBM หรือ MOV เท่านั้น'
       );
     }
     const maxBytes = isImage ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES;
     if (file.size > maxBytes) {
-      throw new Error(isImage ? 'ไฟล์รูปภาพต้องไม่เกิน 10MB' : 'ไฟล์คลิปวิดีโอต้องไม่เกิน 50MB');
+      throw new Error(isImage ? 'ไฟล์รูปภาพต้องไม่เกิน 10MB' : 'ไฟล์วิดีโอต้องไม่เกิน 50MB');
     }
 
     const folder = isImage ? 'images' : 'videos';
@@ -206,23 +318,23 @@
 
         const label = document.createElement('span');
         label.className = 'form-hint';
-        label.textContent = `ไฟล์คลิปที่อัปโหลด #${index + 1}`;
+        label.textContent = `ไฟล์วิดีโอที่อัปโหลด #${index + 1}`;
         left.appendChild(label);
       } else {
         const link = document.createElement('a');
         link.href = videoRef;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        link.style.fontSize = '0.88rem';
+        link.style.fontSize = '0.95rem';
         link.style.wordBreak = 'break-all';
-        link.textContent = `🎬 ${videoRef}`;
+        link.textContent = videoRef;
         left.appendChild(link);
       }
 
       const rmBtn = document.createElement('button');
       rmBtn.type = 'button';
       rmBtn.className = 'btn btn-danger btn-sm';
-      rmBtn.textContent = 'ลบคลิป';
+      rmBtn.textContent = 'ลบวิดีโอ';
       rmBtn.addEventListener('click', () => {
         state.formVideos.splice(index, 1);
         renderVideoPreviews();
@@ -238,17 +350,17 @@
     document.getElementById('exp-id').value = '';
     document.getElementById('exp-workplace').value = '';
     document.getElementById('exp-role').value = '';
-    document.getElementById('exp-period').value = '';
     document.getElementById('exp-description').value = '';
     document.getElementById('exp-image-input').value = '';
     document.getElementById('exp-video-input').value = '';
     document.getElementById('video-url-input').value = '';
-    document.getElementById('form-heading').textContent = 'เพิ่มประสบการณ์ที่ทำงานใหม่';
-    document.getElementById('save-exp-btn').textContent = 'บันทึกรายการที่ทำงาน';
+    document.getElementById('form-heading').textContent = 'เพิ่มรายการประวัติการทำงาน';
+    document.getElementById('save-exp-btn').textContent = 'บันทึกข้อมูล';
     document.getElementById('cancel-edit-btn').hidden = true;
     state.selectedPlatforms = new Set();
     state.formImages = [];
     state.formVideos = [];
+    populateCalendarFromPeriodString('');
     renderPlatformPicker();
     renderImagePreviews();
     renderVideoPreviews();
@@ -258,11 +370,12 @@
     document.getElementById('exp-id').value = String(exp.id);
     document.getElementById('exp-workplace').value = exp.workplace_name || '';
     document.getElementById('exp-role').value = exp.role_title || '';
-    document.getElementById('exp-period').value = exp.period || '';
     document.getElementById('exp-description').value = exp.description || '';
-    document.getElementById('form-heading').textContent = `แก้ไขข้อมูล: ${exp.workplace_name}`;
+    document.getElementById('form-heading').textContent = `แก้ไขรายการ: ${exp.workplace_name}`;
     document.getElementById('save-exp-btn').textContent = 'บันทึกการแก้ไข';
     document.getElementById('cancel-edit-btn').hidden = false;
+
+    populateCalendarFromPeriodString(exp.period || '');
 
     state.selectedPlatforms = new Set(exp.platforms || []);
     (exp.platforms || []).forEach((p) => {
@@ -310,7 +423,7 @@
   }
 
   async function removeExperience(exp) {
-    if (!window.confirm(`ยืนยันการลบที่ทำงาน "${exp.workplace_name}" หรือไม่?`)) {
+    if (!window.confirm(`ยืนยันการลบรายการ "${exp.workplace_name}" หรือไม่?`)) {
       return;
     }
     try {
@@ -328,7 +441,7 @@
         resetExperienceForm();
       }
       renderAdminExperienceList();
-      showBanner('ลบรายการที่ทำงานเรียบร้อยแล้ว');
+      showBanner('ลบรายการเรียบร้อยแล้ว');
     } catch (err) {
       showBanner(err.message, 'error');
     }
@@ -342,7 +455,7 @@
     if (state.experiences.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-state';
-      empty.textContent = 'ยังไม่มีรายการที่ทำงาน กรอกฟอร์มด้านบนเพื่อเพิ่มรายการแรกได้เลย';
+      empty.textContent = 'ยังไม่มีรายการประวัติการทำงาน กรุณากรอกข้อมูลด้านบนเพื่อเพิ่มรายการแรก';
       container.appendChild(empty);
       return;
     }
@@ -355,7 +468,7 @@
       info.style.flex = '1 1 320px';
 
       const title = document.createElement('strong');
-      title.style.fontSize = '1.05rem';
+      title.style.fontSize = '1.15rem';
       title.textContent = exp.workplace_name;
       info.appendChild(title);
 
@@ -381,7 +494,7 @@
       }
 
       const descPreview = document.createElement('div');
-      descPreview.style.fontSize = '0.9rem';
+      descPreview.style.fontSize = '1rem';
       descPreview.style.color = 'var(--text-secondary)';
       descPreview.style.whiteSpace = 'pre-line';
       const rawDesc = exp.description || '';
@@ -390,10 +503,10 @@
 
       const mediaParts = [];
       if (exp.images && exp.images.length > 0) {
-        mediaParts.push(`แนบรูปภาพ ${exp.images.length} รูป`);
+        mediaParts.push(`รูปภาพ ${exp.images.length} ไฟล์`);
       }
       if (exp.videos && exp.videos.length > 0) {
-        mediaParts.push(`แนบคลิป ${exp.videos.length} รายการ`);
+        mediaParts.push(`วิดีโอ ${exp.videos.length} รายการ`);
       }
       if (mediaParts.length > 0) {
         const mediaNote = document.createElement('div');
@@ -409,18 +522,16 @@
       const upBtn = document.createElement('button');
       upBtn.type = 'button';
       upBtn.className = 'btn btn-outline btn-sm';
-      upBtn.textContent = '↑';
+      upBtn.textContent = 'ขึ้น';
       upBtn.disabled = idx === 0;
-      upBtn.title = 'เลื่อนขึ้น';
       upBtn.addEventListener('click', () => moveExperience(idx, -1));
       actions.appendChild(upBtn);
 
       const downBtn = document.createElement('button');
       downBtn.type = 'button';
       downBtn.className = 'btn btn-outline btn-sm';
-      downBtn.textContent = '↓';
+      downBtn.textContent = 'ลง';
       downBtn.disabled = idx === state.experiences.length - 1;
-      downBtn.title = 'เลื่อนลง';
       downBtn.addEventListener('click', () => moveExperience(idx, 1));
       actions.appendChild(downBtn);
 
@@ -483,6 +594,41 @@
   }
 
   function bindEvents() {
+    const startDateEl = document.getElementById('exp-start-date');
+    const endDateEl = document.getElementById('exp-end-date');
+    const presentEl = document.getElementById('exp-is-present');
+
+    startDateEl.addEventListener('change', () => {
+      state.fallbackPeriodText = '';
+      if (startDateEl.value) {
+        endDateEl.min = startDateEl.value;
+      } else {
+        endDateEl.removeAttribute('min');
+      }
+      syncPeriodFromCalendar();
+    });
+    endDateEl.addEventListener('change', () => {
+      state.fallbackPeriodText = '';
+      syncPeriodFromCalendar();
+    });
+    presentEl.addEventListener('change', () => {
+      state.fallbackPeriodText = '';
+      syncPeriodFromCalendar();
+    });
+
+    // Open native picker on click anywhere inside date input when supported
+    [startDateEl, endDateEl].forEach((input) => {
+      input.addEventListener('click', () => {
+        if (!input.disabled && typeof input.showPicker === 'function') {
+          try {
+            input.showPicker();
+          } catch {
+            // ignore if already open
+          }
+        }
+      });
+    });
+
     document.getElementById('login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const emailInput = document.getElementById('login-email');
@@ -553,13 +699,13 @@
 
       for (const file of files) {
         try {
-          statusEl.textContent = `กำลังอัปโหลดคลิป "${file.name}" ขึ้น Supabase Storage ...`;
+          statusEl.textContent = `กำลังอัปโหลดวิดีโอ "${file.name}" ...`;
           const publicUrl = await uploadMediaFile(file, 'video');
           state.formVideos.push(publicUrl);
           renderVideoPreviews();
-          showBanner(`อัปโหลดคลิป "${file.name}" สำเร็จ`);
+          showBanner(`อัปโหลดวิดีโอ "${file.name}" สำเร็จ`);
         } catch (err) {
-          showBanner(`อัปโหลดคลิป "${file.name}" ไม่สำเร็จ: ${err.message}`, 'error');
+          showBanner(`อัปโหลดวิดีโอ "${file.name}" ไม่สำเร็จ: ${err.message}`, 'error');
         }
       }
       statusEl.textContent = originalText;
@@ -576,7 +722,7 @@
           throw new Error('ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://');
         }
       } catch {
-        showBanner('กรุณาวางลิงก์คลิปที่ถูกต้อง (ขึ้นต้นด้วย https:// หรือ http://)', 'error');
+        showBanner('กรุณาวางลิงก์วิดีโอที่ถูกต้อง (ขึ้นต้นด้วย https:// หรือ http://)', 'error');
         return;
       }
       if (!state.formVideos.includes(val)) {
@@ -599,6 +745,8 @@
 
     document.getElementById('experience-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      syncPeriodFromCalendar();
+
       const editId = document.getElementById('exp-id').value;
       const workplace_name = document.getElementById('exp-workplace').value.trim();
       const role_title = document.getElementById('exp-role').value.trim();
@@ -606,7 +754,7 @@
       const description = document.getElementById('exp-description').value.trim();
 
       if (!workplace_name || !description) {
-        showBanner('กรุณากรอกชื่อที่ทำงานและรายละเอียดงานให้ครบถ้วน', 'error');
+        showBanner('กรุณากรอกชื่อสถานที่ทำงานและรายละเอียดหน้าที่ให้ครบถ้วน', 'error');
         return;
       }
 
@@ -642,7 +790,7 @@
             const removedMedia = oldMedia.filter((m) => !currentSet.has(m));
             await cleanupUnusedStorageFiles(removedMedia, state.experiences);
           }
-          showBanner('อัปเดตรายการที่ทำงานเรียบร้อยแล้ว');
+          showBanner('บันทึกการแก้ไขข้อมูลเรียบร้อยแล้ว');
         } else {
           const minOrder = state.experiences.reduce(
             (min, item) => Math.min(min, item.sort_order ?? 0),
@@ -656,7 +804,7 @@
           if (error) throw new Error(error.message);
 
           state.experiences.unshift(created);
-          showBanner('เพิ่มรายการที่ทำงานใหม่เรียบร้อยแล้ว');
+          showBanner('บันทึกรายการใหม่เรียบร้อยแล้ว');
         }
         resetExperienceForm();
         renderAdminExperienceList();
@@ -669,7 +817,7 @@
       e.preventDefault();
       const display_name = document.getElementById('prof-name').value.trim();
       if (!display_name) {
-        showBanner('กรุณาระบุชื่อที่ต้องการแสดงบนหัวเว็บ', 'error');
+        showBanner('กรุณาระบุชื่อหรือหัวข้อหลัก', 'error');
         return;
       }
 
@@ -694,7 +842,7 @@
         if (error) throw new Error(error.message);
         state.profile = data;
         fillProfileForm(state.profile);
-        showBanner('บันทึกข้อมูลหัวเว็บและช่องทางติดต่อแล้ว');
+        showBanner('บันทึกข้อมูลส่วนหัวเรียบร้อยแล้ว');
       } catch (err) {
         showBanner(err.message, 'error');
       }
@@ -721,7 +869,7 @@
 
         document.getElementById('current-password').value = '';
         document.getElementById('new-password').value = '';
-        showBanner('เปลี่ยนรหัสผ่าน Admin สำเร็จ');
+        showBanner('เปลี่ยนรหัสผ่านเรียบร้อยแล้ว');
       } catch (err) {
         showBanner(err.message, 'error');
       }
@@ -734,6 +882,7 @@
       loginEmailEl.value = state.adminEmail;
     }
     bindEvents();
+    syncPeriodFromCalendar();
     renderPlatformPicker();
     try {
       await loadDashboardData();

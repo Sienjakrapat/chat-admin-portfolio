@@ -11,32 +11,11 @@
 
   const state = {
     profile: null,
-    experiences: [],
-    selectedPlatform: 'ALL'
+    experiences: []
   };
 
-  function classifyPlatform(name) {
-    const lower = String(name || '').toLowerCase();
-    if (lower.includes('line')) return 'line';
-    if (lower.includes('facebook') || lower.includes('fb')) return 'facebook';
-    if (lower.includes('instagram') || lower === 'ig') return 'instagram';
-    if (lower.includes('shopee')) return 'shopee';
-    if (lower.includes('lazada')) return 'lazada';
-    if (lower.includes('tiktok')) return 'tiktok';
-    if (
-      lower.includes('page365') ||
-      lower.includes('kaojao') ||
-      lower.includes('zaapi') ||
-      lower.includes('oho') ||
-      lower.includes('รวมแชท')
-    ) {
-      return 'omnichannel';
-    }
-    return '';
-  }
-
   function renderProfile(profile, experiences) {
-    document.title = `${profile.display_name || 'Portfolio'} | แอดมินตอบแชท`;
+    document.title = `${profile.display_name || 'Portfolio'} | ประวัติและผลงานการทำงาน`;
     document.getElementById('profile-name').textContent = profile.display_name || '';
     document.getElementById('profile-headline').textContent = profile.headline || '';
     document.getElementById('profile-bio').textContent = profile.bio || '';
@@ -62,7 +41,7 @@
 
     if (profile.contact_line) {
       const lineSpan = document.createElement('span');
-      lineSpan.className = 'contact-pill line';
+      lineSpan.className = 'contact-pill';
       lineSpan.textContent = `LINE: ${profile.contact_line}`;
       contactList.appendChild(lineSpan);
     }
@@ -71,7 +50,7 @@
       const telLink = document.createElement('a');
       telLink.className = 'contact-pill';
       telLink.href = `tel:${profile.contact_phone.replace(/\s+/g, '')}`;
-      telLink.textContent = `โทร: ${profile.contact_phone}`;
+      telLink.textContent = `โทรศัพท์: ${profile.contact_phone}`;
       contactList.appendChild(telLink);
     }
 
@@ -79,50 +58,8 @@
       const mailLink = document.createElement('a');
       mailLink.className = 'contact-pill';
       mailLink.href = `mailto:${profile.contact_email}`;
-      mailLink.textContent = profile.contact_email;
+      mailLink.textContent = `อีเมล: ${profile.contact_email}`;
       contactList.appendChild(mailLink);
-    }
-  }
-
-  function renderFilterBar(experiences) {
-    const bar = document.getElementById('filter-bar');
-    bar.replaceChildren();
-
-    const counts = new Map();
-    experiences.forEach((exp) => {
-      (exp.platforms || []).forEach((p) => {
-        counts.set(p, (counts.get(p) || 0) + 1);
-      });
-    });
-
-    if (counts.size === 0) {
-      bar.hidden = true;
-      return;
-    }
-    bar.hidden = false;
-
-    const allBtn = document.createElement('button');
-    allBtn.type = 'button';
-    allBtn.className = `filter-chip${state.selectedPlatform === 'ALL' ? ' active' : ''}`;
-    allBtn.textContent = `ทั้งหมด (${experiences.length})`;
-    allBtn.addEventListener('click', () => {
-      state.selectedPlatform = 'ALL';
-      renderFilterBar(state.experiences);
-      renderExperiences();
-    });
-    bar.appendChild(allBtn);
-
-    for (const [platform, count] of counts.entries()) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `filter-chip${state.selectedPlatform === platform ? ' active' : ''}`;
-      btn.textContent = `${platform} (${count})`;
-      btn.addEventListener('click', () => {
-        state.selectedPlatform = platform;
-        renderFilterBar(state.experiences);
-        renderExperiences();
-      });
-      bar.appendChild(btn);
     }
   }
 
@@ -227,7 +164,7 @@
       video.preload = 'metadata';
       video.playsInline = true;
       video.src = videoUrl;
-      video.setAttribute('aria-label', `คลิปผลงาน ${workplaceName} คลิปที่ ${idx + 1}`);
+      video.setAttribute('aria-label', `วิดีโอประกอบผลงาน ${workplaceName} รายการที่ ${idx + 1}`);
       box.appendChild(video);
       return box;
     }
@@ -238,7 +175,7 @@
       box.className = 'video-card video-embed';
       const iframe = document.createElement('iframe');
       iframe.src = `https://www.youtube-nocookie.com/embed/${ytId}`;
-      iframe.title = `คลิปผลงาน ${workplaceName} คลิปที่ ${idx + 1}`;
+      iframe.title = `วิดีโอประกอบผลงาน ${workplaceName} รายการที่ ${idx + 1}`;
       iframe.loading = 'lazy';
       iframe.allow =
         'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
@@ -253,7 +190,7 @@
       box.className = 'video-card video-embed';
       const iframe = document.createElement('iframe');
       iframe.src = `https://drive.google.com/file/d/${driveId}/preview`;
-      iframe.title = `คลิปผลงาน ${workplaceName} คลิปที่ ${idx + 1}`;
+      iframe.title = `วิดีโอประกอบผลงาน ${workplaceName} รายการที่ ${idx + 1}`;
       iframe.loading = 'lazy';
       iframe.allow = 'autoplay';
       iframe.allowFullscreen = true;
@@ -266,7 +203,7 @@
     link.href = videoUrl;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.textContent = `🎬 เปิดดูคลิปผลงานที่ ${idx + 1} (${videoUrl})`;
+    link.textContent = `เปิดดูวิดีโอประกอบผลงานรายการที่ ${idx + 1} (${videoUrl})`;
     return link;
   }
 
@@ -274,25 +211,15 @@
     const listEl = document.getElementById('experience-list');
     listEl.replaceChildren();
 
-    const filtered =
-      state.selectedPlatform === 'ALL'
-        ? state.experiences
-        : state.experiences.filter((exp) =>
-            (exp.platforms || []).includes(state.selectedPlatform)
-          );
-
-    if (filtered.length === 0) {
+    if (state.experiences.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-state';
-      empty.textContent =
-        state.experiences.length === 0
-          ? 'ยังไม่มีรายการประสบการณ์ทำงานในขณะนี้'
-          : `ไม่พบที่ทำงานที่ใช้แพลตฟอร์ม "${state.selectedPlatform}"`;
+      empty.textContent = 'ยังไม่มีรายการประสบการณ์ทำงานในขณะนี้';
       listEl.appendChild(empty);
       return;
     }
 
-    for (const exp of filtered) {
+    for (const exp of state.experiences) {
       const card = document.createElement('article');
       card.className = 'experience-card';
 
@@ -327,8 +254,7 @@
         badgeRow.className = 'platform-badges';
         for (const platform of exp.platforms) {
           const badge = document.createElement('span');
-          const cls = classifyPlatform(platform);
-          badge.className = `platform-badge${cls ? ' ' + cls : ''}`;
+          badge.className = 'platform-badge';
           badge.textContent = platform;
           badgeRow.appendChild(badge);
         }
@@ -411,7 +337,6 @@
       state.profile = data.profile || DEFAULT_PROFILE;
       state.experiences = Array.isArray(data.experiences) ? data.experiences : [];
       renderProfile(state.profile, state.experiences);
-      renderFilterBar(state.experiences);
       renderExperiences();
     } catch (err) {
       const listEl = document.getElementById('experience-list');

@@ -3,18 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>จัดการหลังบ้าน | Portfolio แอดมินตอบแชท</title>
+  <title>ระบบจัดการข้อมูล | แฟ้มสะสมผลงาน</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="container">
     <header class="top-bar">
       <div class="brand-chip">
-        <span>⚙️</span>
-        <span>จัดการข้อมูล Portfolio</span>
+        <span>ระบบจัดการข้อมูลประวัติและผลงาน</span>
       </div>
       <div class="top-actions">
-        <a href="/" class="btn btn-outline btn-sm">ดูหน้าเว็บที่ผู้จ้างเห็น (/)</a>
+        <a href="/" class="btn btn-outline btn-sm">เปิดดูหน้าพอร์ตโฟลิโอ (/)</a>
         <button type="button" id="logout-btn" class="btn btn-danger btn-sm" hidden>ออกจากระบบ</button>
       </div>
     </header>
@@ -23,13 +22,13 @@
 
     <!-- Login View -->
     <section id="login-view" class="admin-card login-card">
-      <h2>เข้าสู่ระบบจัดการ Portfolio</h2>
+      <h2>เข้าสู่ระบบผู้ดูแล (Admin)</h2>
       <p class="form-hint" style="margin-bottom: 16px;">
-        เข้าสู่ระบบผู้ดูแลเพื่อเพิ่ม แก้ไข หรือลบประวัติที่ทำงาน รูปภาพ และคลิปผลงานออนไลน์
+        กรุณาระบุอีเมลและรหัสผ่านเพื่อจัดการประวัติการทำงาน รูปภาพ และวิดีโอผลงาน
       </p>
       <form id="login-form">
         <div class="form-group">
-          <label class="form-label" for="login-email">อีเมล Admin</label>
+          <label class="form-label" for="login-email">อีเมลผู้ดูแล</label>
           <input
             type="email"
             id="login-email"
@@ -40,7 +39,7 @@
           />
         </div>
         <div class="form-group">
-          <label class="form-label" for="login-password">รหัสผ่าน Admin</label>
+          <label class="form-label" for="login-password">รหัสผ่าน</label>
           <input
             type="password"
             id="login-password"
@@ -58,72 +57,87 @@
     <div id="dashboard-view" hidden>
       <!-- Experience Create / Edit Form -->
       <section class="admin-card" id="editor-card">
-        <h2 id="form-heading">เพิ่มประสบการณ์ที่ทำงานใหม่</h2>
+        <h2 id="form-heading">เพิ่มรายการประวัติการทำงาน</h2>
         <form id="experience-form">
           <input type="hidden" id="exp-id" value="" />
+          <input type="hidden" id="exp-period" value="" />
+
           <div class="form-grid">
-            <div class="form-group full">
-              <label class="form-label" for="exp-workplace">ชื่อร้านค้า / เพจ / บริษัทที่เคยทำ *</label>
+            <div class="form-group">
+              <label class="form-label" for="exp-workplace">ชื่อสถานที่ทำงาน / บริษัท / ร้านค้า *</label>
               <input
                 type="text"
                 id="exp-workplace"
                 class="input"
-                placeholder="เช่น ร้านเสื้อผ้าแฟชั่น GlowStyle หรือ คลินิกความงาม..."
+                placeholder="ระบุชื่อบริษัท เพจ หรือร้านค้า..."
                 required
               />
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="exp-role">ตำแหน่ง หรือประเภทธุรกิจ</label>
+              <label class="form-label" for="exp-role">ตำแหน่งงาน หรือประเภทธุรกิจ</label>
               <input
                 type="text"
                 id="exp-role"
                 class="input"
-                placeholder="เช่น แอดมินตอบแชท & ปิดการขาย"
-              />
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="exp-period">ช่วงเวลาที่ทำงาน</label>
-              <input
-                type="text"
-                id="exp-period"
-                class="input"
-                placeholder="เช่น ม.ค. 2024 - ปัจจุบัน หรือ 2022 - 2023"
+                placeholder="เช่น แอดมินตอบแชทและประสานงานขาย"
               />
             </div>
 
             <div class="form-group full">
-              <label class="form-label">แพลตฟอร์มแชทที่เคยดูแลในที่ทำงานนี้</label>
+              <label class="form-label" for="exp-start-date">ช่วงเวลาที่ทำงาน (กดเลือกจากปฏิทิน)</label>
+              <div class="calendar-box">
+                <div class="calendar-grid">
+                  <div class="calendar-field">
+                    <label class="calendar-sublabel" for="exp-start-date">วันที่เริ่มงาน</label>
+                    <input type="date" id="exp-start-date" class="input date-input" />
+                  </div>
+                  <div class="calendar-field">
+                    <label class="calendar-sublabel" for="exp-end-date">วันที่สิ้นสุด</label>
+                    <input type="date" id="exp-end-date" class="input date-input" />
+                  </div>
+                </div>
+                <div class="present-row">
+                  <label class="present-toggle-label" for="exp-is-present">
+                    <input type="checkbox" id="exp-is-present" />
+                    <span>ปัจจุบัน (ยังปฏิบัติงานอยู่)</span>
+                  </label>
+                  <span id="period-preview" class="period-preview"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group full">
+              <label class="form-label">ระบบและแพลตฟอร์มแชทที่รับผิดชอบ</label>
               <div id="platform-picker" class="platform-picker"></div>
               <div class="custom-platform-row">
                 <input
                   type="text"
                   id="custom-platform-input"
                   class="input"
-                  placeholder="พิมพ์เพิ่มแพลตฟอร์มหรือระบบแชทอื่นๆ แล้วกดเพิ่ม..."
+                  placeholder="ระบุชื่อแพลตฟอร์มหรือระบบแชทเพิ่มเติม..."
                 />
                 <button type="button" id="add-custom-platform-btn" class="btn btn-outline">
-                  + เพิ่มแท็ก
+                  + เพิ่มรายการ
                 </button>
               </div>
             </div>
 
             <div class="form-group full">
-              <label class="form-label" for="exp-description">รายละเอียดงาน (Description) *</label>
+              <label class="form-label" for="exp-description">รายละเอียดหน้าที่และความรับผิดชอบ (Description) *</label>
               <span class="form-hint">
-                ใส่หน้าที่ที่รับผิดชอบ ยอดแชทต่อวัน หรือผลงานเด่น (ขึ้นต้นบรรทัดด้วย - หรือ • เพื่อแสดงเป็นหัวข้อย่อย)
+                ระบุขอบเขตงานที่รับผิดชอบ (ขึ้นต้นบรรทัดด้วยเครื่องหมาย - เพื่อจัดแสดงเป็นหัวข้อย่อยอย่างเป็นระเบียบ)
               </span>
               <textarea
                 id="exp-description"
                 class="textarea"
-                placeholder="- ตอบแชทให้ข้อมูลสินค้าและปิดการขายผ่าน LINE OA และ Facebook&#10;- สรุปยอด เปิดบิล เช็กสลิปโอนเงิน และประสานงานจัดส่งพัสดุ&#10;- ดูแลเคสเคลมสินค้าและติดตามสถานะขนส่ง"
+                placeholder="- ให้ข้อมูลสินค้าและบริการ ตอบคำถามและปิดการขายผ่านช่องทางออนไลน์&#10;- ตรวจสอบยอดชำระเงิน สรุปคำสั่งซื้อ และประสานงานจัดส่งสินค้า&#10;- ดูแลบริการหลังการขายและแก้ไขปัญหาให้ลูกค้าอย่างสุภาพเป็นระบบ"
                 required
               ></textarea>
             </div>
 
             <div class="form-group full">
-              <label class="form-label" for="exp-image-input">รูปภาพประกอบ (โลโก้ร้าน / ตัวอย่างแชท / สถิติตอบแชท)</label>
+              <label class="form-label" for="exp-image-input">รูปภาพประกอบผลงาน (สูงสุด 10MB ต่อไฟล์)</label>
               <div class="upload-zone">
                 <input
                   type="file"
@@ -132,14 +146,14 @@
                   multiple
                 />
                 <div class="form-hint" style="margin-top: 6px;">
-                  รองรับไฟล์ PNG, JPG, WEBP ขนาดไม่เกิน 10MB ต่อรูป (เลือกได้หลายรูป)
+                  รองรับไฟล์รูปภาพ PNG, JPG, WEBP (เลือกได้หลายไฟล์)
                 </div>
                 <div id="uploaded-preview-list" class="uploaded-preview-list"></div>
               </div>
             </div>
 
             <div class="form-group full">
-              <label class="form-label" for="exp-video-input">คลิปวิดีโอประกอบผลงาน (อัปโหลดไฟล์คลิป หรือวางลิงก์)</label>
+              <label class="form-label" for="exp-video-input">วิดีโอประกอบผลงาน (อัปโหลดไฟล์คลิป หรือระบุลิงก์)</label>
               <div class="upload-zone">
                 <input
                   type="file"
@@ -148,17 +162,17 @@
                   multiple
                 />
                 <div id="video-upload-status" class="form-hint" style="margin-top: 6px;">
-                  รองรับไฟล์คลิป MP4, WEBM, MOV ขนาดไม่เกิน 50MB ต่อคลิป หรือวางลิงก์ YouTube / Google Drive / TikTok ด้านล่าง
+                  รองรับไฟล์วิดีโอ MP4, WEBM, MOV ไม่เกิน 50MB ต่อไฟล์ หรือวางลิงก์วิดีโอด้านล่าง
                 </div>
                 <div class="custom-platform-row" style="margin-top: 10px;">
                   <input
                     type="url"
                     id="video-url-input"
                     class="input"
-                    placeholder="วางลิงก์คลิป เช่น https://youtu.be/... หรือลิงก์ Google Drive / TikTok"
+                    placeholder="วางลิงก์วิดีโอ เช่น https://youtu.be/... หรือ Google Drive"
                   />
                   <button type="button" id="add-video-url-btn" class="btn btn-outline">
-                    + เพิ่มลิงก์คลิป
+                    + เพิ่มลิงก์วิดีโอ
                   </button>
                 </div>
                 <div id="uploaded-video-list" class="uploaded-video-list"></div>
@@ -167,7 +181,7 @@
           </div>
 
           <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
-            <button type="submit" id="save-exp-btn" class="btn btn-primary">บันทึกรายการที่ทำงาน</button>
+            <button type="submit" id="save-exp-btn" class="btn btn-primary">บันทึกข้อมูล</button>
             <button type="button" id="cancel-edit-btn" class="btn btn-outline" hidden>ยกเลิกการแก้ไข</button>
           </div>
         </form>
@@ -175,25 +189,25 @@
 
       <!-- Existing Experiences List -->
       <section class="admin-card">
-        <h2>รายการที่ทำงานทั้งหมด (<span id="admin-exp-count">0</span>)</h2>
+        <h2>รายการประวัติการทำงานทั้งหมด (<span id="admin-exp-count">0</span>)</h2>
         <p class="form-hint" style="margin-bottom: 14px;">
-          เรียงลำดับจากบนลงล่างตามที่จะแสดงให้ผู้จ้างงานเห็นในหน้าแรก
+          จัดเรียงลำดับการแสดงผลจากบนลงล่างตามที่ปรากฏในหน้าหลัก
         </p>
         <div id="admin-experience-list"></div>
       </section>
 
       <!-- Profile Header Settings -->
       <section class="admin-card">
-        <h2>ข้อมูลหัวเว็บ & ช่องทางติดต่อ</h2>
+        <h2>ข้อมูลส่วนหัวและช่องทางติดต่อ</h2>
         <form id="profile-form">
           <div class="form-grid">
             <div class="form-group">
-              <label class="form-label" for="prof-name">ชื่อที่แสดงบนหัวเว็บ *</label>
+              <label class="form-label" for="prof-name">ชื่อ-นามสกุล หรือหัวข้อหลัก *</label>
               <input type="text" id="prof-name" class="input" required />
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="prof-availability">ป้ายสถานะการรับงาน</label>
+              <label class="form-label" for="prof-availability">สถานะความพร้อมในการเริ่มงาน</label>
               <input
                 type="text"
                 id="prof-availability"
@@ -203,22 +217,22 @@
             </div>
 
             <div class="form-group full">
-              <label class="form-label" for="prof-headline">คำโปรยตำแหน่งงาน</label>
+              <label class="form-label" for="prof-headline">ตำแหน่งหรือคำจำกัดความสายงาน</label>
               <input type="text" id="prof-headline" class="input" />
             </div>
 
             <div class="form-group full">
-              <label class="form-label" for="prof-bio">คำแนะนำตัวสั้นๆ</label>
+              <label class="form-label" for="prof-bio">ข้อมูลแนะนำตัวโดยสังเขป</label>
               <textarea id="prof-bio" class="textarea" style="min-height: 84px;"></textarea>
             </div>
 
             <div class="form-group">
               <label class="form-label" for="prof-line">LINE ID (เว้นว่างได้)</label>
-              <input type="text" id="prof-line" class="input" placeholder="เช่น @mylineid" />
+              <input type="text" id="prof-line" class="input" placeholder="เช่น @lineid" />
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="prof-phone">เบอร์โทรศัพท์ (เว้นว่างได้)</label>
+              <label class="form-label" for="prof-phone">หมายเลขโทรศัพท์ (เว้นว่างได้)</label>
               <input type="text" id="prof-phone" class="input" placeholder="เช่น 08x-xxx-xxxx" />
             </div>
 
@@ -227,13 +241,13 @@
               <input type="email" id="prof-email" class="input" placeholder="name@example.com" />
             </div>
           </div>
-          <button type="submit" class="btn btn-primary">บันทึกข้อมูลหัวเว็บ</button>
+          <button type="submit" class="btn btn-primary">บันทึกข้อมูลส่วนหัว</button>
         </form>
       </section>
 
       <!-- Change Password -->
       <section class="admin-card">
-        <h2>เปลี่ยนรหัสผ่าน Admin</h2>
+        <h2>เปลี่ยนรหัสผ่านผู้ดูแลระบบ</h2>
         <form id="password-form">
           <div class="form-grid">
             <div class="form-group">
@@ -245,7 +259,7 @@
               <input type="password" id="new-password" class="input" minlength="6" required />
             </div>
           </div>
-          <button type="submit" class="btn btn-outline">อัปเดตรหัสผ่าน</button>
+          <button type="submit" class="btn btn-outline">บันทึกรหัสผ่านใหม่</button>
         </form>
       </section>
     </div>

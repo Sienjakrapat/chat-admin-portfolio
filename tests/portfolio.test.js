@@ -262,6 +262,8 @@ test('serves public portfolio page, admin dashboard page, and static assets', as
     assert.equal(adminRes.status, 200);
     const adminHtml = await adminRes.text();
     assert.match(adminHtml, /login-form/);
+    assert.match(adminHtml, /id="login-password"/);
+    assert.doesNotMatch(adminHtml, /id="login-email"/);
     assert.match(adminHtml, /type="date"/);
     assert.match(adminHtml, /id="exp-start-date"/);
     assert.match(adminHtml, /id="exp-end-date"/);

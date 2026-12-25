@@ -650,15 +650,14 @@
 
     document.getElementById('login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const emailInput = document.getElementById('login-email');
       const pwInput = document.getElementById('login-password');
       try {
         const { data, error } = await sb.auth.signInWithPassword({
-          email: emailInput.value.trim(),
+          email: state.adminEmail,
           password: pwInput.value
         });
         if (error) {
-          throw new Error('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+          throw new Error('รหัสผ่านไม่ถูกต้อง');
         }
         if (!data?.user?.app_metadata || data.user.app_metadata.is_admin !== true) {
           await sb.auth.signOut();
@@ -920,10 +919,6 @@
   }
 
   async function init() {
-    const loginEmailEl = document.getElementById('login-email');
-    if (loginEmailEl && state.adminEmail) {
-      loginEmailEl.value = state.adminEmail;
-    }
     bindEvents();
     syncPeriodFromCalendar();
     renderPlatformPicker();

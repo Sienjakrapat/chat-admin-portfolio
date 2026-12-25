@@ -243,12 +243,14 @@ test('serves public portfolio page, admin dashboard page, and static assets', as
     assert.match(cssRes.headers.get('content-type') || '', /text\/css/);
     const cssText = await cssRes.text();
     assert.match(cssText, /font-family:\s*'TH Sarabun New'/);
+    assert.match(cssText, /sarabun-thai-400-normal\.woff2/);
+    assert.doesNotMatch(cssText, /THSarabunNew-webfont|local\('TH Sarabun New'\)/);
     assert.match(cssText, /#8aaee0/i);
     assert.match(cssText, /#f0f3fa/i);
-    assert.doesNotMatch(cssText, /Angsana New|Prompt|Noto Sans Thai/);
 
-    const fontRes = await fetch(`${srv.baseUrl}/fonts/THSarabunNew-webfont.woff`);
+    const fontRes = await fetch(`${srv.baseUrl}/fonts/sarabun-thai-400-normal.woff2`);
     assert.equal(fontRes.status, 200);
+    assert.equal(fontRes.headers.get('content-type'), 'font/woff2');
 
     const appJsRes = await fetch(`${srv.baseUrl}/app.js`);
     assert.equal(appJsRes.status, 200);

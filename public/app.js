@@ -323,7 +323,6 @@
   }
 
   async function init() {
-    document.getElementById('print-btn').addEventListener('click', () => window.print());
     document.getElementById('lightbox-close').addEventListener('click', closeLightbox);
     document.getElementById('lightbox').addEventListener('click', (e) => {
       if (e.target.id === 'lightbox') closeLightbox();

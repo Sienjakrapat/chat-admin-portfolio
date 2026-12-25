@@ -1,34 +1,38 @@
 @font-face {
-  font-family: 'Angsana New';
-  src: local('Angsana New'), local('AngsanaNew'),
-       url('/fonts/AngsanaNew.ttf') format('truetype');
+  font-family: 'TH Sarabun New';
+  src: local('TH Sarabun New'), local('THSarabunNew'),
+       url('/fonts/THSarabunNew-webfont.woff') format('woff'),
+       url('/fonts/THSarabunNew-webfont.ttf') format('truetype');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Angsana New';
-  src: local('Angsana New Italic'), local('AngsanaNew-Italic'),
-       url('/fonts/AngsanaNew-Italic.ttf') format('truetype');
+  font-family: 'TH Sarabun New';
+  src: local('TH Sarabun New Italic'), local('THSarabunNew Italic'),
+       url('/fonts/THSarabunNew_italic-webfont.woff') format('woff'),
+       url('/fonts/THSarabunNew_italic-webfont.ttf') format('truetype');
   font-weight: 400;
   font-style: italic;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Angsana New';
-  src: local('Angsana New Bold'), local('AngsanaNew-Bold'),
-       url('/fonts/AngsanaNew-Bold.ttf') format('truetype');
+  font-family: 'TH Sarabun New';
+  src: local('TH Sarabun New Bold'), local('THSarabunNew Bold'),
+       url('/fonts/THSarabunNew_bold-webfont.woff') format('woff'),
+       url('/fonts/THSarabunNew_bold-webfont.ttf') format('truetype');
   font-weight: 500 700;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Angsana New';
-  src: local('Angsana New Bold Italic'), local('AngsanaNew-BoldItalic'),
-       url('/fonts/AngsanaNew-BoldItalic.ttf') format('truetype');
+  font-family: 'TH Sarabun New';
+  src: local('TH Sarabun New BoldItalic'), local('THSarabunNew BoldItalic'),
+       url('/fonts/THSarabunNew_bolditalic-webfont.woff') format('woff'),
+       url('/fonts/THSarabunNew_bolditalic-webfont.ttf') format('truetype');
   font-weight: 500 700;
   font-style: italic;
   font-display: swap;
@@ -68,12 +72,12 @@
 }
 
 html {
-  font-size: 21px;
+  font-size: 20px;
 }
 
 body {
   margin: 0;
-  font-family: 'Angsana New', serif;
+  font-family: 'TH Sarabun New', sans-serif;
   background-color: var(--bg);
   color: var(--text);
   line-height: 1.45;
@@ -88,7 +92,7 @@ button,
 input,
 textarea,
 select {
-  font-family: 'Angsana New', serif;
+  font-family: 'TH Sarabun New', sans-serif;
 }
 
 h1,
@@ -228,7 +232,7 @@ a:hover {
 }
 
 .stat-number {
-  font-family: 'Angsana New', serif;
+  font-family: 'TH Sarabun New', sans-serif;
   font-size: 1.45rem;
   font-weight: 700;
   color: var(--primary-deep);

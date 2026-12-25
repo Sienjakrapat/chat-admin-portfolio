@@ -235,17 +235,19 @@ test('serves public portfolio page, admin dashboard page, and static assets', as
     assert.match(homeHtml, /experience-list/);
     assert.doesNotMatch(homeHtml, /href="\/admin"/);
     assert.doesNotMatch(homeHtml, /id="filter-bar"/);
+    assert.doesNotMatch(homeHtml, /id="print-btn"/);
+    assert.doesNotMatch(homeHtml, /site-footer/);
 
     const cssRes = await fetch(`${srv.baseUrl}/styles.css`);
     assert.equal(cssRes.status, 200);
     assert.match(cssRes.headers.get('content-type') || '', /text\/css/);
     const cssText = await cssRes.text();
-    assert.match(cssText, /font-family:\s*'Angsana New'/);
+    assert.match(cssText, /font-family:\s*'TH Sarabun New'/);
     assert.match(cssText, /#8aaee0/i);
     assert.match(cssText, /#f0f3fa/i);
-    assert.doesNotMatch(cssText, /TH Sarabun New|Prompt|Noto Sans Thai/);
+    assert.doesNotMatch(cssText, /Angsana New|Prompt|Noto Sans Thai/);
 
-    const fontRes = await fetch(`${srv.baseUrl}/fonts/AngsanaNew.ttf`);
+    const fontRes = await fetch(`${srv.baseUrl}/fonts/THSarabunNew-webfont.woff`);
     assert.equal(fontRes.status, 200);
 
     const appJsRes = await fetch(`${srv.baseUrl}/app.js`);

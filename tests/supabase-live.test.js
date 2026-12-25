@@ -21,20 +21,29 @@ test('Supabase RLS allows public read, blocks anon write, and allows admin CRUD 
   assert.equal(profRead.error, null);
   assert.ok(profRead.data && profRead.data.display_name);
 
-  // 2. Anon write is blocked by RLS
+  // 2. Anon write is blocked by RLS on both DB and Storage
   const anonInsert = await anonClient.from('experiences').insert({
     workplace_name: 'Unauthorized Test',
     description: 'Should be rejected'
   });
   assert.ok(anonInsert.error, 'Expected RLS to block unauthenticated insert');
 
-  // 3. Admin login succeeds with app_metadata.is_admin = true
+  const anonUpload = await anonClient.storage
+    .from(BUCKET)
+    .upload(`images/unauth-${Date.now()}.png`, ONE_BY_ONE_PNG, { contentType: 'image/png' });
+  assert.ok(anonUpload.error, 'Expected Storage RLS to block unauthenticated upload');
+
+  // 3. Optional authenticated admin check when TEST_ADMIN_PASSWORD is supplied
+  if (!process.env.TEST_ADMIN_PASSWORD) {
+    return;
+  }
+
   const adminClient = createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
     auth: { persistSession: false }
   });
   const loginRes = await adminClient.auth.signInWithPassword({
     email: 'darkmanbaba@gmail.com',
-    password: process.env.TEST_ADMIN_PASSWORD || 'admin1234'
+    password: process.env.TEST_ADMIN_PASSWORD
   });
   assert.equal(loginRes.error, null);
   assert.equal(loginRes.data.user.app_metadata.is_admin, true);

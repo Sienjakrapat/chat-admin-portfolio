@@ -4,39 +4,43 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ประวัติและผลงานการทำงาน | แอดมินตอบแชท</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
 </head>
 <body>
   <div class="container">
-    <section class="hero-card" aria-label="ข้อมูลผู้สมัคร">
-      <div id="availability-pill" class="availability-pill" hidden>
-        <span id="profile-availability"></span>
-      </div>
-      <h1 id="profile-name" class="hero-title">กำลังโหลดข้อมูล...</h1>
-      <p id="profile-headline" class="hero-headline"></p>
-      <p id="profile-bio" class="hero-bio"></p>
-
-      <div class="hero-footer">
-        <div class="stats-row">
-          <div class="stat-item">
-            <span id="stat-workplaces" class="stat-number">0</span>
-            <span class="stat-label">สถานที่ทำงานที่ผ่านมา</span>
-          </div>
-          <div class="stat-item">
-            <span id="stat-platforms" class="stat-number">0</span>
-            <span class="stat-label">ระบบและแพลตฟอร์มที่ดูแล</span>
-          </div>
+    <section id="hero-card" class="hero-card" aria-label="ข้อมูลผู้สมัคร">
+      <div class="hero-banner"></div>
+      <div class="hero-body">
+        <div id="profile-avatar-wrap" class="profile-avatar-wrap" hidden>
+          <img id="profile-avatar" class="profile-avatar" src="" alt="รูปโปรไฟล์" />
         </div>
-        <div id="contact-list" class="contact-list"></div>
+
+        <div id="availability-pill" class="availability-pill" hidden>
+          <span class="avail-dot"></span>
+          <span id="profile-availability"></span>
+        </div>
+
+        <h1 id="profile-name" class="hero-title">กำลังโหลดข้อมูล...</h1>
+        <p id="profile-headline" class="hero-headline"></p>
+
+        <div id="hero-bio-box" class="hero-bio-box" hidden>
+          <p id="profile-bio" class="hero-bio"></p>
+        </div>
+
+        <div id="hero-footer" class="hero-footer" hidden>
+          <div id="hero-platforms-summary" class="hero-platforms-summary"></div>
+          <div id="contact-list" class="contact-list"></div>
+        </div>
       </div>
     </section>
 
     <main>
       <div class="section-header">
         <h2 class="section-title">ประวัติและประสบการณ์การทำงาน</h2>
+        <span class="section-line" aria-hidden="true"></span>
       </div>
 
-      <div id="experience-list" class="experience-list">
+      <div id="experience-list" class="experience-list is-empty">
         <div class="empty-state">กำลังโหลดรายการประสบการณ์ทำงาน...</div>
       </div>
     </main>
@@ -50,8 +54,8 @@
     </div>
   </div>
 
-  <script src="/vendor/supabase.js"></script>
-  <script src="/supabase-config.js"></script>
-  <script src="/app.js"></script>
+  <script src="/vendor/supabase.js?v=4"></script>
+  <script src="/supabase-config.js?v=4"></script>
+  <script src="/app.js?v=4"></script>
 </body>
 </html>

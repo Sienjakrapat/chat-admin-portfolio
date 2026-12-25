@@ -233,6 +233,8 @@ test('serves public portfolio page, admin dashboard page, and static assets', as
     assert.match(homeRes.headers.get('content-type') || '', /text\/html/);
     const homeHtml = await homeRes.text();
     assert.match(homeHtml, /experience-list/);
+    assert.match(homeHtml, /profile-avatar/);
+    assert.match(homeHtml, /\/styles\.css\?v=4/);
     assert.doesNotMatch(homeHtml, /href="\/admin"/);
     assert.doesNotMatch(homeHtml, /id="filter-bar"/);
     assert.doesNotMatch(homeHtml, /id="print-btn"/);
@@ -243,7 +245,8 @@ test('serves public portfolio page, admin dashboard page, and static assets', as
     assert.match(cssRes.headers.get('content-type') || '', /text\/css/);
     const cssText = await cssRes.text();
     assert.match(cssText, /font-family:\s*'TH Sarabun New'/);
-    assert.match(cssText, /sarabun-thai-400-normal\.woff2/);
+    assert.match(cssText, /sarabun-thai-400-normal\.woff2\?v=4/);
+    assert.match(cssText, /font-feature-settings:\s*"ccmp"\s*1,\s*"mark"\s*1,\s*"mkmk"\s*1/);
     assert.doesNotMatch(cssText, /THSarabunNew-webfont|local\('TH Sarabun New'\)/);
     assert.match(cssText, /#8aaee0/i);
     assert.match(cssText, /#f0f3fa/i);

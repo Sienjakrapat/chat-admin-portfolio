@@ -9,6 +9,7 @@ const PROFILE_KEYS = [
   'headline',
   'bio',
   'availability',
+  'avatar_url',
   'contact_line',
   'contact_phone',
   'contact_email'
@@ -19,6 +20,7 @@ const DEFAULT_PROFILE = {
   headline: 'แอดมินตอบแชท ปิดการขาย ดูแลลูกค้าออนไลน์ครบวงจร',
   bio: 'รวบรวมประสบการณ์ทำงานด้านแอดมินเพจและร้านค้าออนไลน์ ให้ข้อมูลสินค้าแม่นยำ ตอบไว ใจเย็น แก้ไขปัญหาเฉพาะหน้าและประสานงานจัดส่งอย่างเป็นระบบ',
   availability: 'พร้อมเริ่มงาน (Full-time / Part-time / กะดึก-กะเช้า)',
+  avatar_url: '',
   contact_line: '',
   contact_phone: '',
   contact_email: ''

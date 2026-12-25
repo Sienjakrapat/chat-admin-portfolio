@@ -53,6 +53,7 @@
     adminEmail: cfg.defaultAdminEmail || '',
     experiences: [],
     profile: {},
+    avatarUrl: '',
     selectedPlatforms: new Set(),
     extraPlatforms: new Set(),
     formImages: [],
@@ -185,6 +186,9 @@
   async function cleanupUnusedStorageFiles(candidateUrls = [], remainingExperiences = []) {
     if (!sb || !Array.isArray(candidateUrls) || candidateUrls.length === 0) return;
     const referenced = new Set();
+    if (state.profile && state.profile.avatar_url) {
+      referenced.add(state.profile.avatar_url);
+    }
     remainingExperiences.forEach((exp) => {
       (exp.images || []).forEach((u) => referenced.add(u));
       (exp.videos || []).forEach((u) => referenced.add(u));
@@ -200,7 +204,7 @@
     }
   }
 
-  async function uploadMediaFile(file, kind) {
+  async function uploadMediaFile(file, kind, customFolder) {
     if (!sb) throw new Error('ยังไม่ได้เชื่อมต่อ Supabase');
     const isImage = kind === 'image';
     const ext = isImage ? ALLOWED_IMAGE_TYPES[file.type] : ALLOWED_VIDEO_TYPES[file.type];
@@ -216,7 +220,7 @@
       throw new Error(isImage ? 'ไฟล์รูปภาพต้องไม่เกิน 10MB' : 'ไฟล์วิดีโอต้องไม่เกิน 50MB');
     }
 
-    const folder = isImage ? 'images' : 'videos';
+    const folder = customFolder || (isImage ? 'images' : 'videos');
     const uuid =
       window.crypto && window.crypto.randomUUID
         ? window.crypto.randomUUID()
@@ -231,6 +235,20 @@
 
     const { data } = sb.storage.from(bucketName).getPublicUrl(objectPath);
     return data.publicUrl;
+  }
+
+  function renderAvatarEditor() {
+    const preview = document.getElementById('prof-avatar-preview');
+    const removeBtn = document.getElementById('remove-avatar-btn');
+    if (state.avatarUrl) {
+      preview.src = state.avatarUrl;
+      preview.hidden = false;
+      removeBtn.hidden = false;
+    } else {
+      preview.src = '';
+      preview.hidden = true;
+      removeBtn.hidden = true;
+    }
   }
 
   function renderPlatformPicker() {
@@ -325,7 +343,7 @@
         link.href = videoRef;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        link.style.fontSize = '0.95rem';
+        link.style.fontSize = '0.92rem';
         link.style.wordBreak = 'break-all';
         link.textContent = videoRef;
         left.appendChild(link);
@@ -390,6 +408,8 @@
   }
 
   function fillProfileForm(profile) {
+    state.avatarUrl = profile.avatar_url || '';
+    renderAvatarEditor();
     document.getElementById('prof-name').value = profile.display_name || '';
     document.getElementById('prof-availability').value = profile.availability || '';
     document.getElementById('prof-headline').value = profile.headline || '';
@@ -468,7 +488,7 @@
       info.style.flex = '1 1 320px';
 
       const title = document.createElement('strong');
-      title.style.fontSize = '1.15rem';
+      title.style.fontSize = '1.08rem';
       title.textContent = exp.workplace_name;
       info.appendChild(title);
 
@@ -494,7 +514,7 @@
       }
 
       const descPreview = document.createElement('div');
-      descPreview.style.fontSize = '1rem';
+      descPreview.style.fontSize = '0.94rem';
       descPreview.style.color = 'var(--text-secondary)';
       descPreview.style.whiteSpace = 'pre-line';
       const rawDesc = exp.description || '';
@@ -616,14 +636,13 @@
       syncPeriodFromCalendar();
     });
 
-    // Open native picker on click anywhere inside date input when supported
     [startDateEl, endDateEl].forEach((input) => {
       input.addEventListener('click', () => {
         if (!input.disabled && typeof input.showPicker === 'function') {
           try {
             input.showPicker();
           } catch {
-            // ignore if already open
+            // ignore
           }
         }
       });
@@ -656,6 +675,25 @@
     document.getElementById('logout-btn').addEventListener('click', async () => {
       if (sb) await sb.auth.signOut().catch(() => {});
       setLoggedInView(false);
+    });
+
+    document.getElementById('prof-avatar-input').addEventListener('change', async (e) => {
+      const file = (e.target.files || [])[0];
+      if (!file) return;
+      try {
+        const publicUrl = await uploadMediaFile(file, 'image', 'avatars');
+        state.avatarUrl = publicUrl;
+        renderAvatarEditor();
+        showBanner('อัปโหลดรูปโปรไฟล์แล้ว กด "บันทึกข้อมูลส่วนหัว" เพื่อยืนยัน');
+      } catch (err) {
+        showBanner(`อัปโหลดรูปโปรไฟล์ไม่สำเร็จ: ${err.message}`, 'error');
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('remove-avatar-btn').addEventListener('click', () => {
+      state.avatarUrl = '';
+      renderAvatarEditor();
     });
 
     document.getElementById('add-custom-platform-btn').addEventListener('click', () => {
@@ -821,12 +859,14 @@
         return;
       }
 
+      const oldAvatar = state.profile ? state.profile.avatar_url : '';
       const payload = {
         id: 1,
         display_name,
         availability: document.getElementById('prof-availability').value.trim(),
         headline: document.getElementById('prof-headline').value.trim(),
         bio: document.getElementById('prof-bio').value.trim(),
+        avatar_url: state.avatarUrl || '',
         contact_line: document.getElementById('prof-line').value.trim(),
         contact_phone: document.getElementById('prof-phone').value.trim(),
         contact_email: document.getElementById('prof-email').value.trim(),
@@ -841,6 +881,9 @@
           .single();
         if (error) throw new Error(error.message);
         state.profile = data;
+        if (oldAvatar && oldAvatar !== data.avatar_url) {
+          await cleanupUnusedStorageFiles([oldAvatar], state.experiences);
+        }
         fillProfileForm(state.profile);
         showBanner('บันทึกข้อมูลส่วนหัวเรียบร้อยแล้ว');
       } catch (err) {

@@ -4,6 +4,7 @@
     headline: 'แอดมินตอบแชท ปิดการขาย ดูแลลูกค้าออนไลน์ครบวงจร',
     bio: '',
     availability: '',
+    avatar_url: '',
     contact_line: '',
     contact_phone: '',
     contact_email: ''
@@ -14,11 +15,72 @@
     experiences: []
   };
 
+  function createCalendarSvg() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('x', '3');
+    rect.setAttribute('y', '4');
+    rect.setAttribute('width', '18');
+    rect.setAttribute('height', '18');
+    rect.setAttribute('rx', '2');
+    svg.appendChild(rect);
+
+    const lines = [
+      ['16', '2', '16', '6'],
+      ['8', '2', '8', '6'],
+      ['3', '10', '21', '10']
+    ];
+    for (const [x1, y1, x2, y2] of lines) {
+      const l = document.createElementNS(ns, 'line');
+      l.setAttribute('x1', x1);
+      l.setAttribute('y1', y1);
+      l.setAttribute('x2', x2);
+      l.setAttribute('y2', y2);
+      svg.appendChild(l);
+    }
+    return svg;
+  }
+
   function renderProfile(profile, experiences) {
     document.title = `${profile.display_name || 'Portfolio'} | ประวัติและผลงานการทำงาน`;
+
+    const heroCard = document.getElementById('hero-card');
+    const avatarWrap = document.getElementById('profile-avatar-wrap');
+    const avatarImg = document.getElementById('profile-avatar');
+    if (profile.avatar_url) {
+      avatarImg.src = profile.avatar_url;
+      avatarImg.alt = profile.display_name || 'รูปโปรไฟล์';
+      avatarWrap.hidden = false;
+      heroCard.classList.add('has-avatar');
+    } else {
+      avatarImg.src = '';
+      avatarWrap.hidden = true;
+      heroCard.classList.remove('has-avatar');
+    }
+
     document.getElementById('profile-name').textContent = profile.display_name || '';
-    document.getElementById('profile-headline').textContent = profile.headline || '';
-    document.getElementById('profile-bio').textContent = profile.bio || '';
+
+    const headlineEl = document.getElementById('profile-headline');
+    headlineEl.textContent = profile.headline || '';
+    headlineEl.hidden = !profile.headline;
+
+    const bioBox = document.getElementById('hero-bio-box');
+    const bioEl = document.getElementById('profile-bio');
+    if (profile.bio) {
+      bioEl.textContent = profile.bio;
+      bioBox.hidden = false;
+    } else {
+      bioEl.textContent = '';
+      bioBox.hidden = true;
+    }
 
     const availPill = document.getElementById('availability-pill');
     const availText = document.getElementById('profile-availability');
@@ -29,13 +91,35 @@
       availPill.hidden = true;
     }
 
-    const uniquePlatforms = new Set();
+    // Platform summary chips
+    const uniquePlatforms = [];
+    const seen = new Set();
     experiences.forEach((exp) => {
-      (exp.platforms || []).forEach((p) => uniquePlatforms.add(p));
+      (exp.platforms || []).forEach((p) => {
+        if (!seen.has(p)) {
+          seen.add(p);
+          uniquePlatforms.push(p);
+        }
+      });
     });
-    document.getElementById('stat-workplaces').textContent = String(experiences.length);
-    document.getElementById('stat-platforms').textContent = String(uniquePlatforms.size);
 
+    const summaryEl = document.getElementById('hero-platforms-summary');
+    summaryEl.replaceChildren();
+    if (uniquePlatforms.length > 0) {
+      const lbl = document.createElement('span');
+      lbl.className = 'summary-label';
+      lbl.textContent = 'แพลตฟอร์มที่ดูแล:';
+      summaryEl.appendChild(lbl);
+
+      uniquePlatforms.forEach((p) => {
+        const chip = document.createElement('span');
+        chip.className = 'summary-chip';
+        chip.textContent = p;
+        summaryEl.appendChild(chip);
+      });
+    }
+
+    // Contact pills
     const contactList = document.getElementById('contact-list');
     contactList.replaceChildren();
 
@@ -61,6 +145,9 @@
       mailLink.textContent = `อีเมล: ${profile.contact_email}`;
       contactList.appendChild(mailLink);
     }
+
+    const heroFooter = document.getElementById('hero-footer');
+    heroFooter.hidden = uniquePlatforms.length === 0 && contactList.childElementCount === 0;
   }
 
   function buildDescriptionNodes(descriptionText) {
@@ -212,12 +299,15 @@
     listEl.replaceChildren();
 
     if (state.experiences.length === 0) {
+      listEl.classList.add('is-empty');
       const empty = document.createElement('div');
       empty.className = 'empty-state';
       empty.textContent = 'ยังไม่มีรายการประสบการณ์ทำงานในขณะนี้';
       listEl.appendChild(empty);
       return;
     }
+
+    listEl.classList.remove('is-empty');
 
     for (const exp of state.experiences) {
       const card = document.createElement('article');
@@ -243,7 +333,10 @@
       if (exp.period) {
         const periodBadge = document.createElement('span');
         periodBadge.className = 'exp-period';
-        periodBadge.textContent = exp.period;
+        periodBadge.appendChild(createCalendarSvg());
+        const textNode = document.createElement('span');
+        textNode.textContent = exp.period;
+        periodBadge.appendChild(textNode);
         header.appendChild(periodBadge);
       }
 
@@ -265,7 +358,8 @@
 
       if (Array.isArray(exp.images) && exp.images.length > 0) {
         const gallery = document.createElement('div');
-        gallery.className = 'exp-gallery';
+        gallery.className =
+          exp.images.length === 1 ? 'exp-gallery single-image' : 'exp-gallery';
         exp.images.forEach((imgUrl, idx) => {
           const btn = document.createElement('button');
           btn.type = 'button';
